@@ -1,0 +1,3678 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YearCommit" />
+  <meta name="theme-color" content="#0d1117" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230d1117%22/><rect x=%2218%22 y=%2218%22 width=%2226%22 height=%2226%22 rx=%226%22 fill=%22%2326a641%22/><rect x=%2256%22 y=%2218%22 width=%2226%22 height=%2226%22 rx=%226%22 fill=%22%230e4429%22/><rect x=%2218%22 y=%2256%22 width=%2226%22 height=%2226%22 rx=%226%22 fill=%22%23006d32%22/><rect x=%2256%22 y=%2256%22 width=%2226%22 height=%2226%22 rx=%226%22 fill=%22%2339d353%22/></svg>" />
+  <title>YearCommit — Daily Life Tracker & Journal</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            gh: {
+              bg: '#0d1117',
+              card: '#161b22',
+              cardHover: '#1c2128',
+              border: '#30363d',
+              borderMuted: '#21262d',
+              text: '#e6edf3',
+              muted: '#8b949e',
+              subtle: '#6e7681',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --accent: #39d353;
+      --accent-soft: #26a641;
+      --accent-btn: #238636;
+    }
+    /* Base styling & scrollbar polish */
+    html, body {
+      background-color: #0d1117;
+      color: #e6edf3;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    /* Prevent iOS Safari auto-zoom on form inputs */
+    @media (max-width: 640px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+      .heat-cell {
+        width: 11px;
+        height: 11px;
+      }
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    /* Heatmap grid cell transitions */
+    .heat-cell {
+      width: 12px;
+      height: 12px;
+      border-radius: 2.5px;
+      transition: transform 0.12s ease, outline 0.12s ease, filter 0.12s ease;
+      cursor: pointer;
+      outline: 1px solid rgba(255, 255, 255, 0.04);
+      outline-offset: -1px;
+    }
+    .heat-cell:hover {
+      transform: scale(1.22);
+      z-index: 20;
+      outline: 1px solid rgba(230, 237, 243, 0.7);
+      filter: brightness(1.12);
+    }
+    .heat-cell.selected {
+      outline: 2px solid #e6edf3;
+      outline-offset: 1px;
+      transform: scale(1.15);
+      z-index: 15;
+    }
+    .heat-cell.empty-pad {
+      background: transparent !important;
+      outline: none !important;
+      pointer-events: none;
+    }
+
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      background: #21262d;
+      height: 6px;
+      border-radius: 9999px;
+      border: 1px solid #30363d;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: var(--accent, #39d353);
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      border: 2px solid #0d1117;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="sticky top-0 z-40 border-b border-gh-border bg-gh-bg/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <!-- Brand / Logo + Primary View Tabs -->
+      <div class="flex flex-wrap items-center gap-4 sm:gap-6">
+        <div class="flex items-center gap-3">
+          <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-gh-border bg-gh-card shadow-inner">
+            <!-- Mini 3x3 commit grid logo -->
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="1" y="1" width="5" height="5" rx="1.2" fill="#0e4429"/>
+              <rect x="7.5" y="1" width="5" height="5" rx="1.2" fill="#26a641"/>
+              <rect x="14" y="1" width="5" height="5" rx="1.2" fill="#006d32"/>
+              <rect x="1" y="7.5" width="5" height="5" rx="1.2" fill="#26a641"/>
+              <rect x="7.5" y="7.5" width="5" height="5" rx="1.2" fill="#39d353"/>
+              <rect x="14" y="7.5" width="5" height="5" rx="1.2" fill="#26a641"/>
+              <rect x="1" y="14" width="5" height="5" rx="1.2" fill="#161b22" stroke="#30363d" stroke-width="0.6"/>
+              <rect x="7.5" y="14" width="5" height="5" rx="1.2" fill="#006d32"/>
+              <rect x="14" y="14" width="5" height="5" rx="1.2" fill="#39d353"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-bold tracking-tight text-gh-text sm:text-lg">YearCommit</h1>
+              <span id="nav-streak-badge" class="hidden items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-400 sm:inline-flex">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                0d streak
+              </span>
+            </div>
+            <p class="hidden text-[11px] text-gh-muted sm:block">Daily life tracker, journal & sleep analytics</p>
+          </div>
+        </div>
+
+        <!-- View Switcher Tabs -->
+        <nav aria-label="Main views" class="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-gh-border bg-gh-card p-0.5">
+          <button type="button" data-view-tab="dashboard" class="nav-tab-btn shrink-0 rounded-md bg-gh-bg px-3 py-1.5 text-xs font-semibold text-gh-text shadow-sm transition">
+            Dashboard
+          </button>
+          <button type="button" data-view-tab="journal" id="nav-tab-journal" class="nav-tab-btn shrink-0 rounded-md px-3 py-1.5 text-xs font-medium text-gh-muted transition hover:text-gh-text">
+            Journal
+          </button>
+          <button type="button" data-view-tab="targets" id="nav-tab-targets" class="nav-tab-btn shrink-0 rounded-md px-3 py-1.5 text-xs font-medium text-gh-muted transition hover:text-gh-text">
+            Targets
+          </button>
+          <button type="button" data-view-tab="health" id="nav-tab-health" class="nav-tab-btn inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-gh-muted transition hover:text-gh-text">
+            <svg class="h-3.5 w-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            Health
+          </button>
+          <button type="button" data-view-tab="settings" class="nav-tab-btn shrink-0 rounded-md px-3 py-1.5 text-xs font-medium text-gh-muted transition hover:text-gh-text">
+            Settings
+          </button>
+        </nav>
+      </div>
+
+      <!-- Right Header Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Year Selector -->
+        <div class="flex items-center rounded-md border border-gh-border bg-gh-card px-2 py-1">
+          <label for="year-select" class="sr-only">Select Year</label>
+          <select id="year-select" class="bg-transparent font-mono text-xs font-medium text-gh-text focus:outline-none">
+            <option value="2024" class="bg-gh-card">2024</option>
+            <option value="2025" class="bg-gh-card">2025</option>
+            <option value="2026" class="bg-gh-card">2026</option>
+            <option value="2027" selected class="bg-gh-card">2027</option>
+            <option value="2028" class="bg-gh-card">2028</option>
+          </select>
+        </div>
+
+        <!-- Jump to Today -->
+        <button id="btn-nav-today" class="rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+          Today
+        </button>
+
+        <!-- Search / Browse Journal Drawer -->
+        <button id="btn-open-drawer" class="inline-flex items-center gap-1.5 rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+          <svg class="h-3.5 w-3.5 text-gh-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <span class="hidden sm:inline">Entries</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
+
+    <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+    <div id="view-dashboard" class="space-y-5">
+
+      <!-- Empty-state banner for quick demo preview (hidden once entries exist) -->
+      <div id="demo-banner" class="hidden flex-col items-start justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 sm:flex-row sm:items-center">
+        <div class="flex items-start gap-3">
+          <div class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <div>
+            <p class="text-sm font-medium text-gh-text">Ready to commit to <span id="demo-banner-year">2027</span>?</p>
+            <p class="text-xs text-gh-muted">Log your first day below, or preview how a full year of 1–10 ranked commits and sleep trends looks. Demo data can be removed anytime in Settings.</p>
+          </div>
+        </div>
+        <button id="btn-banner-demo" class="shrink-0 rounded-md border border-emerald-500/40 bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+          Preview with Demo Data
+        </button>
+      </div>
+
+      <!-- 1. SUMMARY STATS ROW -->
+      <section id="dashboard-stats-section" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div id="stat-card-days" class="rounded-xl border border-gh-border bg-gh-card p-3.5 sm:p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">Days Logged</p>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="stat-days-logged" class="font-mono text-2xl font-bold text-gh-text">0</span>
+            <span id="stat-days-total" class="font-mono text-xs text-gh-subtle">/ 365</span>
+          </div>
+        </div>
+        <div id="stat-card-streak" class="rounded-xl border border-gh-border bg-gh-card p-3.5 sm:p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">Current Streak</p>
+          <div class="mt-1.5 flex items-baseline gap-1.5">
+            <span id="stat-streak" class="font-mono text-2xl font-bold text-emerald-400">0</span>
+            <span class="text-xs text-gh-subtle">days</span>
+          </div>
+        </div>
+        <div id="stat-card-rank" class="rounded-xl border border-gh-border bg-gh-card p-3.5 sm:p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">Avg Daily Rank</p>
+          <div class="mt-1.5 flex items-baseline gap-1.5">
+            <span id="stat-avg-rank" class="font-mono text-2xl font-bold text-gh-text">—</span>
+            <span class="text-xs text-gh-subtle">/ 10</span>
+          </div>
+        </div>
+        <div id="stat-card-sleep" class="rounded-xl border border-gh-border bg-gh-card p-3.5 sm:p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">Avg Sleep / Day</p>
+          <div class="mt-1.5 flex items-baseline gap-1.5">
+            <span id="stat-avg-sleep" class="font-mono text-2xl font-bold text-gh-text">—</span>
+            <span class="text-xs text-gh-subtle">hrs</span>
+          </div>
+        </div>
+        <div id="stat-card-best-month" class="col-span-2 rounded-xl border border-gh-border bg-gh-card p-3.5 sm:col-span-1 sm:p-4">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">Best Month</p>
+          <div class="mt-1.5 flex items-baseline justify-between gap-2">
+            <span id="stat-best-month" class="truncate text-lg font-bold text-gh-text">—</span>
+            <span id="stat-best-month-score" class="font-mono text-xs text-gh-subtle"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. FULL-YEAR GITHUB CONTRIBUTION HEATMAP -->
+      <section id="block-heatmap-section" class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-gh-text sm:text-base">
+              <span id="heatmap-commit-count" class="font-mono">0</span> entries in <span id="heatmap-year-label" class="font-mono">2027</span>
+            </h2>
+            <p class="text-xs text-gh-muted">Click any square to rank your day (1–10), log sleep, and write a journal entry.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-gh-muted">
+            <!-- Week Start Toggle -->
+            <button id="btn-week-start" class="rounded border border-gh-borderMuted bg-gh-bg px-2 py-1 font-mono text-[10px] text-gh-muted transition hover:border-gh-border hover:text-gh-text">
+              Start: Sun
+            </button>
+            <!-- Legend -->
+            <div class="flex items-center gap-1.5">
+              <span>Less</span>
+              <div id="heatmap-legend" class="flex items-center gap-1"></div>
+              <span>More</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrollable Heatmap Container -->
+        <div class="overflow-x-auto pb-2">
+          <div class="inline-flex min-w-max flex-col">
+            <!-- Month labels row -->
+            <div id="heatmap-months" class="mb-1.5 flex pl-8 font-mono text-[10px] text-gh-muted"></div>
+            <!-- Weekday labels + grid columns -->
+            <div class="flex items-start gap-2">
+              <div id="heatmap-weekdays" class="flex w-6 flex-col justify-between py-[1px] font-mono text-[10px] text-gh-muted" style="height: 108px;"></div>
+              <div id="heatmap-grid" class="flex gap-[3.5px]"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. TWO-COLUMN LOWER SECTION: JOURNAL EDITOR + SLEEP ANALYTICS -->
+      <section id="dashboard-lower-section" class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+
+        <!-- LEFT COLUMN: Daily Entry & Journal Editor -->
+        <div id="block-editor-section" class="flex flex-col rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5 lg:col-span-5">
+          <!-- Date Navigation Header -->
+          <div class="flex items-center justify-between gap-2 border-b border-gh-borderMuted pb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <p class="font-mono text-[11px] uppercase tracking-wider text-gh-muted">Daily Commit</p>
+                <span id="editor-demo-pill" class="hidden rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9px] font-medium text-amber-300">DEMO</span>
+              </div>
+              <h3 id="editor-date-display" class="mt-0.5 text-base font-semibold text-gh-text sm:text-lg">Friday, January 1, 2027</h3>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btn-prev-day" title="Previous Day" class="rounded-md border border-gh-border bg-gh-bg p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button id="btn-editor-today" class="rounded-md border border-gh-border bg-gh-bg px-2.5 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle">
+                Today
+              </button>
+              <button id="btn-next-day" title="Next Day" class="rounded-md border border-gh-border bg-gh-bg p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <form id="entry-form" class="mt-4 flex flex-1 flex-col space-y-5">
+            <!-- Rank Selector (1-10) -->
+            <div>
+              <div class="mb-2 flex items-center justify-between">
+                <label class="text-xs font-medium text-gh-text">Daily Rank (1–10)</label>
+                <span id="editor-rank-label" class="font-mono text-[11px] text-gh-muted">Select a rank (1–10)</span>
+              </div>
+              <div id="rank-buttons" class="grid grid-cols-5 gap-1.5">
+                <!-- Populated by JS (1–10) so colors match active palette -->
+              </div>
+            </div>
+
+            <!-- Sleep Duration Input -->
+            <div>
+              <div class="mb-2 flex items-center justify-between">
+                <label for="sleep-number" class="text-xs font-medium text-gh-text">Sleep Duration</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="sleep-number" type="number" min="0" max="16" step="0.25" value="7.5"
+                    class="w-16 rounded-md border border-gh-border bg-gh-bg px-2 py-1 text-right font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+                  <span class="font-mono text-xs text-gh-muted">hrs</span>
+                </div>
+              </div>
+              <input id="sleep-slider" type="range" min="0" max="16" step="0.25" value="7.5" class="w-full" />
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <button type="button" data-sleep-preset="6" class="sleep-preset rounded border border-gh-borderMuted bg-gh-bg px-2 py-0.5 font-mono text-[11px] text-gh-muted transition hover:border-gh-border hover:text-gh-text">6h</button>
+                <button type="button" data-sleep-preset="7" class="sleep-preset rounded border border-gh-borderMuted bg-gh-bg px-2 py-0.5 font-mono text-[11px] text-gh-muted transition hover:border-gh-border hover:text-gh-text">7h</button>
+                <button type="button" data-sleep-preset="7.5" class="sleep-preset rounded border border-gh-borderMuted bg-gh-bg px-2 py-0.5 font-mono text-[11px] text-gh-muted transition hover:border-gh-border hover:text-gh-text">7.5h</button>
+                <button type="button" data-sleep-preset="8" class="sleep-preset rounded border border-gh-borderMuted bg-gh-bg px-2 py-0.5 font-mono text-[11px] text-gh-muted transition hover:border-gh-border hover:text-gh-text">8h</button>
+                <button type="button" data-sleep-preset="9" class="sleep-preset rounded border border-gh-borderMuted bg-gh-bg px-2 py-0.5 font-mono text-[11px] text-gh-muted transition hover:border-gh-border hover:text-gh-text">9h</button>
+              </div>
+            </div>
+
+            <!-- Mood / Activity Tags -->
+            <div>
+              <label class="mb-2 block text-xs font-medium text-gh-text">Tags & Moods</label>
+              <div id="tag-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Journal Textarea -->
+            <div class="flex flex-1 flex-col">
+              <div class="mb-2 flex items-center justify-between">
+                <label for="journal-text" class="text-xs font-medium text-gh-text">Journal Entry</label>
+                <span id="journal-char-count" class="font-mono text-[10px] text-gh-subtle">0 chars</span>
+              </div>
+              <textarea id="journal-text" rows="5" placeholder="What made today memorable? Wins, reflections, gratitude, or lessons..."
+                class="w-full flex-1 resize-y rounded-lg border border-gh-border bg-gh-bg p-3 text-sm leading-relaxed text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none"></textarea>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center justify-between gap-3 pt-1">
+              <button type="button" id="btn-delete-entry" class="hidden rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-400 transition hover:bg-rose-500/20">
+                Delete Entry
+              </button>
+              <div class="ml-auto flex items-center gap-2">
+                <span id="save-status" class="text-[11px] text-gh-subtle"></span>
+                <button type="submit" id="btn-save-entry" class="rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043] active:scale-[0.98]">
+                  Save Entry
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- RIGHT COLUMN: Average Sleep Per Day Graph -->
+        <div id="block-sleep-chart-section" class="flex flex-col rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5 lg:col-span-7">
+          <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gh-borderMuted pb-3.5">
+            <div>
+              <h3 class="text-base font-semibold text-gh-text">Average Sleep Per Day</h3>
+              <p class="mt-0.5 text-xs text-gh-muted">Daily sleep logged, 7-day rolling average, and yearly target.</p>
+            </div>
+
+            <!-- Target Sleep input (synced with Targets page) -->
+            <div class="flex items-center gap-1.5 rounded-md border border-gh-border bg-gh-bg px-2.5 py-1">
+              <label for="sleep-target-input" class="text-[11px] text-gh-muted">Target:</label>
+              <input id="sleep-target-input" type="number" min="4" max="12" step="0.5" value="8"
+                class="w-11 bg-transparent text-right font-mono text-xs font-medium text-gh-text focus:outline-none" />
+              <span class="font-mono text-[11px] text-gh-subtle">h</span>
+            </div>
+          </div>
+
+          <!-- Timeframe Filter Pills -->
+          <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div id="chart-filters" class="inline-flex rounded-md border border-gh-border bg-gh-bg p-0.5">
+              <button data-range="30d" class="chart-filter-btn rounded px-2.5 py-1 text-[11px] font-medium text-gh-muted transition hover:text-gh-text">Last 30D</button>
+              <button data-range="90d" class="chart-filter-btn rounded px-2.5 py-1 text-[11px] font-medium text-gh-muted transition hover:text-gh-text">Last 90D</button>
+              <button data-range="year" class="chart-filter-btn rounded px-2.5 py-1 text-[11px] font-medium bg-gh-card text-gh-text shadow-sm">Full Year</button>
+              <button data-range="monthly" class="chart-filter-btn rounded px-2.5 py-1 text-[11px] font-medium text-gh-muted transition hover:text-gh-text">Monthly Avg</button>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[10px] text-gh-muted">
+              <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#26a641]/60"></span>Daily</span>
+              <span class="inline-flex items-center gap-1"><span class="h-0.5 w-3 bg-[#39d353]"></span>7d Avg</span>
+              <span class="inline-flex items-center gap-1"><span class="h-0 w-3 border-t border-dashed border-[#58a6ff]"></span>Target</span>
+            </div>
+          </div>
+
+          <!-- Chart Canvas Wrapper -->
+          <div class="relative mt-4 min-h-[300px] w-full flex-1">
+            <canvas id="sleep-chart"></canvas>
+            <!-- Empty chart state overlay -->
+            <div id="chart-empty-state" class="pointer-events-none absolute inset-0 hidden flex-col items-center justify-center rounded-lg bg-gh-card/85 text-center backdrop-blur-[1px]">
+              <svg class="mb-2 h-8 w-8 text-gh-subtle" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+              <p class="text-sm font-medium text-gh-text">No sleep data logged for this year yet</p>
+              <p class="mt-0.5 text-xs text-gh-muted">Save a daily entry or click “Preview with Demo Data”.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 2: TARGETS PAGE ==================== -->
+    <div id="view-targets" class="hidden space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight text-gh-text sm:text-xl">Targets & Goals</h2>
+          <p class="mt-0.5 text-xs text-gh-muted">Set your daily core benchmarks and track custom habit goals for <span id="targets-year-label" class="font-mono text-gh-text">2027</span>.</p>
+        </div>
+        <button id="btn-targets-back" class="rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+          ← Back to Dashboard
+        </button>
+      </div>
+
+      <!-- Daily Core Targets: Live Progress Cards -->
+      <section id="core-targets-section">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-gh-muted">Core Daily Benchmarks</h3>
+          <p id="targets-hidden-note" class="hidden text-[11px] text-gh-subtle">
+            Some core targets are hidden by
+            <button type="button" id="btn-targets-open-settings" class="font-medium text-emerald-400 underline-offset-2 hover:underline">Settings</button>.
+          </p>
+        </div>
+        <div id="core-targets-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- Populated dynamically by renderTargetsPage() -->
+        </div>
+      </section>
+
+      <!-- Edit Core Targets Form -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+        <div class="mb-4 flex items-center justify-between border-b border-gh-borderMuted pb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-gh-text">Configure Core Targets</h3>
+            <p class="text-xs text-gh-muted">Updating Average Sleep automatically updates the dashed target line on the Dashboard chart.</p>
+          </div>
+        </div>
+        <form id="core-targets-form" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div id="target-field-sleep">
+            <label for="target-input-sleep" class="mb-1.5 block text-xs font-medium text-gh-text">Target Avg Sleep (hrs)</label>
+            <input id="target-input-sleep" type="number" min="4" max="12" step="0.25" value="8"
+              class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div id="target-field-rank">
+            <label for="target-input-rank" class="mb-1.5 block text-xs font-medium text-gh-text">Target Avg Rank (1–10)</label>
+            <input id="target-input-rank" type="number" min="1" max="10" step="0.1" value="7.5"
+              class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div id="target-field-days">
+            <label for="target-input-days" class="mb-1.5 block text-xs font-medium text-gh-text">Target Days Logged</label>
+            <input id="target-input-days" type="number" min="1" max="366" step="1" value="300"
+              class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div id="target-field-streak">
+            <label for="target-input-streak" class="mb-1.5 block text-xs font-medium text-gh-text">Target Streak (days)</label>
+            <input id="target-input-streak" type="number" min="1" max="366" step="1" value="30"
+              class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043]">
+              Save Core Targets
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Custom Habit / Yearly Targets -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gh-borderMuted pb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-gh-text">Custom Yearly & Habit Targets</h3>
+            <p class="text-xs text-gh-muted">Track personal milestones like books read, workouts completed, or hours practiced.</p>
+          </div>
+          <span id="custom-targets-count" class="font-mono text-[11px] text-gh-subtle">0 targets</span>
+        </div>
+
+        <!-- Add Custom Target Form -->
+        <form id="custom-target-form" class="mb-5 grid grid-cols-1 gap-3 rounded-lg border border-gh-borderMuted bg-gh-bg p-3.5 sm:grid-cols-12">
+          <div class="sm:col-span-4">
+            <label for="ct-name" class="mb-1 block text-[11px] font-medium text-gh-muted">Target Name</label>
+            <input id="ct-name" type="text" required placeholder="e.g., Read 12 Books"
+              class="w-full rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="ct-category" class="mb-1 block text-[11px] font-medium text-gh-muted">Category</label>
+            <select id="ct-category" class="w-full rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 text-xs text-gh-text focus:border-emerald-500 focus:outline-none">
+              <option value="Health">Health</option>
+              <option value="Mind">Mind</option>
+              <option value="Work">Work</option>
+              <option value="Personal">Personal</option>
+              <option value="Fitness">Fitness</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="ct-current" class="mb-1 block text-[11px] font-medium text-gh-muted">Current</label>
+            <input id="ct-current" type="number" min="0" step="any" value="0"
+              class="w-full rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="ct-goal" class="mb-1 block text-[11px] font-medium text-gh-muted">Goal</label>
+            <input id="ct-goal" type="number" min="1" step="any" value="12" required
+              class="w-full rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="ct-unit" class="mb-1 block text-[11px] font-medium text-gh-muted">Unit</label>
+            <div class="flex gap-1.5">
+              <input id="ct-unit" type="text" placeholder="books"
+                class="w-full rounded-md border border-gh-border bg-gh-card px-2 py-1.5 text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+              <button type="submit" class="shrink-0 rounded-md bg-[#238636] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2ea043]">Add</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Custom Targets List -->
+        <div id="custom-targets-list" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 1B: DEDICATED JOURNAL SECTION ==================== -->
+    <div id="view-journal" class="hidden space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight text-gh-text sm:text-xl">Journal</h2>
+          <p class="mt-0.5 text-xs text-gh-muted">Dedicated space to search, filter, read, and edit daily reflections for <span id="journal-year-label" class="font-mono text-gh-text">2027</span>.</p>
+        </div>
+        <button type="button" id="btn-journal-back" class="rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+          ← Back to Dashboard
+        </button>
+      </div>
+
+      <!-- Filter & Search Bar -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-4">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div class="sm:col-span-5">
+            <label for="journal-page-search" class="sr-only">Search journal entries</label>
+            <input id="journal-page-search" type="text" placeholder="Search reflections, dates, or tags..."
+              class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-3">
+            <select id="journal-page-rank" class="w-full rounded-md border border-gh-border bg-gh-bg px-2.5 py-2 text-xs text-gh-text focus:outline-none">
+              <option value="all">All Ranks (1–10)</option>
+              <option value="9-10">9–10 — Amazing / Peak</option>
+              <option value="7-8">7–8 — Good</option>
+              <option value="5-6">5–6 — Neutral / Okay</option>
+              <option value="3-4">3–4 — Low</option>
+              <option value="1-2">1–2 — Worst / Rough</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <select id="journal-page-scope" class="w-full rounded-md border border-gh-border bg-gh-bg px-2.5 py-2 font-mono text-xs text-gh-text focus:outline-none">
+              <option value="selected">Selected Year</option>
+              <option value="all">All Years</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 flex items-center justify-end">
+            <span id="journal-page-count" class="font-mono text-xs text-gh-muted">0 entries</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Entries Grid -->
+      <section id="journal-page-list" class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"></section>
+    </div>
+
+    <!-- ==================== VIEW 3: DISCREET HEALTH LOG (PUCAI) ==================== -->
+    <div id="view-health" class="hidden space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-bold tracking-tight text-gh-text sm:text-xl">Health Activity Log</h2>
+            <span class="rounded-full border border-gh-border bg-gh-card px-2 py-0.5 font-mono text-[10px] text-gh-muted">PUCAI (0–85)</span>
+          </div>
+          <p class="mt-0.5 text-xs text-gh-muted">Private symptom log stored separately from your daily journal and never displayed on the Dashboard.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-health-prev" title="Previous Day" class="rounded-md border border-gh-border bg-gh-card p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <input id="health-date-input" type="date" class="rounded-md border border-gh-border bg-gh-card px-2.5 py-1.5 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+          <button type="button" id="btn-health-next" title="Next Day" class="rounded-md border border-gh-border bg-gh-card p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Calculator + Live Score & Trend Grid -->
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <!-- Left: PUCAI Calculator Form -->
+        <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5 lg:col-span-6">
+          <div class="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-gh-borderMuted pb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gh-text">Pediatric Ulcerative Colitis Activity Index</h3>
+              <p class="mt-0.5 text-[11px] text-gh-muted">Rate symptoms as the average over the past 2 days (or most recent 24 hours if rapidly changing).</p>
+            </div>
+            <button type="button" id="btn-health-reset-form" class="rounded border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] text-gh-muted transition hover:text-gh-text">Reset</button>
+          </div>
+
+          <form id="pucai-form" class="space-y-4">
+            <div id="pucai-questions" class="space-y-4">
+              <!-- Populated dynamically by renderPucaiQuestions() -->
+            </div>
+
+            <!-- Private Notes -->
+            <div>
+              <label for="pucai-notes" class="mb-1.5 block text-xs font-medium text-gh-text">Private Notes (optional)</label>
+              <textarea id="pucai-notes" rows="2" placeholder="Triggers, medications, hydration, or anything to mention at your next visit..."
+                class="w-full resize-y rounded-lg border border-gh-border bg-gh-bg p-2.5 text-xs leading-relaxed text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div id="pucai-form-date-label" class="font-mono text-[11px] text-gh-subtle"></div>
+              <button type="submit" class="rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043]">
+                Save Log Entry
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Right: Live Score Summary + Trend Chart -->
+        <div class="flex flex-col gap-5 lg:col-span-6">
+          <!-- Live Score Card -->
+          <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">Current PUCAI Score</p>
+                <div class="mt-1 flex items-baseline gap-2">
+                  <span id="pucai-total-score" class="font-mono text-4xl font-bold text-gh-text">0</span>
+                  <span class="font-mono text-sm text-gh-subtle">/ 85</span>
+                </div>
+              </div>
+              <div class="text-right">
+                <span id="pucai-severity-badge" class="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                  Remission
+                </span>
+                <p id="pucai-severity-range" class="mt-1 font-mono text-[10px] text-gh-subtle">0–9: Remission</p>
+              </div>
+            </div>
+
+            <!-- Severity Threshold Reference Bar -->
+            <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-gh-bg border border-gh-borderMuted">
+              <div id="pucai-score-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="mt-1.5 flex justify-between font-mono text-[10px] text-gh-subtle">
+              <span>0 Remission</span>
+              <span>10 Mild</span>
+              <span>35 Moderate</span>
+              <span>65+ Severe</span>
+            </div>
+
+            <!-- Urgent warning when score >= 65 -->
+            <div id="pucai-severe-warning" class="mt-4 hidden rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs leading-relaxed text-rose-200">
+              <strong class="font-semibold text-rose-300">Score ≥ 65 (Severe):</strong> Please contact your gastroenterologist, care team, or seek prompt medical evaluation.
+            </div>
+          </section>
+
+          <!-- PUCAI Trend Chart -->
+          <section class="flex flex-1 flex-col rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-gh-text">PUCAI Trend Over Time</h3>
+                <p class="text-[11px] text-gh-muted">Dashed lines show clinical cutoffs: 10 (Mild), 35 (Moderate), 65 (Severe).</p>
+              </div>
+            </div>
+            <div class="relative min-h-[220px] flex-1">
+              <canvas id="pucai-chart"></canvas>
+              <div id="pucai-chart-empty" class="pointer-events-none absolute inset-0 hidden flex-col items-center justify-center rounded-lg bg-gh-card/85 text-center">
+                <p class="text-xs font-medium text-gh-text">No health logs saved yet</p>
+                <p class="mt-0.5 text-[11px] text-gh-muted">Complete the calculator and click Save Log Entry.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Recent History Table -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-gh-borderMuted pb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-gh-text">Recent Health Log History</h3>
+            <p class="text-[11px] text-gh-muted">Stored privately in your browser under <code class="font-mono text-[10px] text-gh-text">yearcommit_health_logs</code>.</p>
+          </div>
+          <span id="health-history-count" class="font-mono text-[11px] text-gh-subtle">0 logs</span>
+        </div>
+
+        <div id="health-history-container" class="overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-gh-borderMuted font-mono text-[10px] uppercase tracking-wider text-gh-muted">
+                <th class="py-2 pr-3">Date</th>
+                <th class="py-2 px-3">Score</th>
+                <th class="py-2 px-3">Severity</th>
+                <th class="py-2 px-3">Summary</th>
+                <th class="py-2 pl-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="health-history-tbody" class="divide-y divide-gh-borderMuted"></tbody>
+          </table>
+          <div id="health-history-empty" class="hidden py-6 text-center text-xs text-gh-muted">No logged symptom entries yet.</div>
+        </div>
+      </section>
+
+      <p class="text-center text-[11px] text-gh-subtle">
+        This tracker supports personal symptom monitoring based on the Pediatric Ulcerative Colitis Activity Index (PUCAI) and does not replace professional medical advice or care team guidance.
+      </p>
+
+      <!-- ==================== STOOL / BRISTOL TRACKER (DISCREET) ==================== -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5 space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-gh-borderMuted pb-3.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-semibold text-gh-text sm:text-base">Stool & Bristol Chart Tracker</h3>
+              <span class="rounded-full border border-gh-border bg-gh-bg px-2 py-0.5 font-mono text-[10px] text-gh-muted">Types 1–7</span>
+            </div>
+            <p class="mt-0.5 text-xs text-gh-muted">Track stool frequency, blood presence, and Bristol Stool Chart consistency separately from your journal.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-stool-prev" title="Previous Day" class="rounded-md border border-gh-border bg-gh-bg p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <input id="stool-date-input" type="datetime-local" class="rounded-md border border-gh-border bg-gh-bg px-2.5 py-1.5 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+            <button type="button" id="btn-stool-next" title="Next Day" class="rounded-md border border-gh-border bg-gh-bg p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button type="button" id="btn-stool-now" class="rounded-md border border-gh-border bg-gh-bg px-2 py-1.5 text-[11px] font-medium text-gh-text transition hover:border-gh-subtle">
+              Now
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <!-- Stool Form -->
+          <form id="stool-form" class="space-y-4 lg:col-span-6">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="stool-count" class="mb-1.5 block text-xs font-medium text-gh-text">Number of Stools</label>
+                <input id="stool-count" type="number" min="0" max="30" step="1" value="1"
+                  class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="stool-blood" class="mb-1.5 block text-xs font-medium text-gh-text">Blood in Stool</label>
+                <select id="stool-blood" class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 text-xs text-gh-text focus:border-emerald-500 focus:outline-none">
+                  <option value="none">None</option>
+                  <option value="trace">Trace / Streaks</option>
+                  <option value="moderate">Moderate</option>
+                  <option value="large">Large / Clots</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Bristol Stool Chart Selector (1-7) -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <span class="text-xs font-medium text-gh-text">Bristol Stool Chart Consistency</span>
+                <span id="stool-bristol-label" class="font-mono text-[11px] text-emerald-400">Type 4 — Smooth & soft</span>
+              </div>
+              <div id="bristol-selector" class="grid grid-cols-1 gap-1.5 sm:grid-cols-2"></div>
+            </div>
+
+            <div>
+              <label for="stool-notes" class="mb-1.5 block text-xs font-medium text-gh-text">Notes (optional)</label>
+              <input id="stool-notes" type="text" placeholder="Urgency, cramping, timing, diet note..."
+                class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+            </div>
+
+            <div class="flex items-center justify-between gap-3 pt-1">
+              <span id="stool-form-date-label" class="font-mono text-[11px] text-gh-subtle"></span>
+              <button type="submit" class="rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043]">
+                Save Stool Log
+              </button>
+            </div>
+          </form>
+
+          <!-- Stool Trend Chart -->
+          <div class="flex flex-col rounded-lg border border-gh-borderMuted bg-gh-bg p-3.5 lg:col-span-6">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-semibold text-gh-text">Frequency & Bristol Type Trend</span>
+              <span class="font-mono text-[10px] text-gh-muted">Bars: Count · Line: Type 1–7</span>
+            </div>
+            <div class="relative min-h-[230px] flex-1">
+              <canvas id="stool-chart"></canvas>
+              <div id="stool-chart-empty" class="pointer-events-none absolute inset-0 hidden flex-col items-center justify-center rounded-lg bg-gh-bg/90 text-center">
+                <p class="text-xs font-medium text-gh-text">No stool logs saved yet</p>
+                <p class="mt-0.5 text-[11px] text-gh-muted">Save an entry on the left to chart frequency and consistency.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stool History Table -->
+        <div class="overflow-x-auto border-t border-gh-borderMuted pt-3">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-xs font-semibold text-gh-text">Recent Stool Logs</span>
+            <span id="stool-history-count" class="font-mono text-[11px] text-gh-subtle">0 logs</span>
+          </div>
+          <table class="w-full min-w-[560px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-gh-borderMuted font-mono text-[10px] uppercase tracking-wider text-gh-muted">
+                <th class="py-2 pr-3">Date</th>
+                <th class="py-2 px-3">Count</th>
+                <th class="py-2 px-3">Bristol</th>
+                <th class="py-2 px-3">Blood</th>
+                <th class="py-2 px-3">Notes</th>
+                <th class="py-2 pl-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stool-history-tbody" class="divide-y divide-gh-borderMuted"></tbody>
+          </table>
+          <div id="stool-history-empty" class="hidden py-5 text-center text-xs text-gh-muted">No stool logs recorded yet.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 4: SETTINGS PAGE ==================== -->
+    <div id="view-settings" class="hidden space-y-5">
+      <div>
+        <h2 class="text-lg font-bold tracking-tight text-gh-text sm:text-xl">Settings</h2>
+        <p class="mt-0.5 text-xs text-gh-muted">Customize visible blocks, appearance, calendar preferences, demo data, and local backups.</p>
+      </div>
+
+      <!-- Dashboard & Module Visibility Toggles -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gh-borderMuted pb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-gh-text">Dashboard & Module Visibility</h3>
+            <p class="text-xs text-gh-muted">Toggle individual blocks on or off. Changes automatically reflect across both the Dashboard and the Targets page.</p>
+          </div>
+          <button type="button" id="btn-reset-visibility" class="rounded-md border border-gh-border bg-gh-bg px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+            Reset All Visibility to Default
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div>
+            <h4 class="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-gh-muted">Summary Stats Strip</h4>
+            <div id="visibility-group-stats" class="space-y-2"></div>
+          </div>
+          <div>
+            <h4 class="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-gh-muted">Main Dashboard Blocks</h4>
+            <div id="visibility-group-blocks" class="space-y-2"></div>
+          </div>
+          <div>
+            <h4 class="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-gh-muted">Top-Level Sections / Tabs</h4>
+            <div id="visibility-group-tabs" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <!-- Appearance & Calendar Preferences -->
+        <section class="rounded-xl border border-gh-border bg-gh-card p-5 space-y-5">
+          <div class="border-b border-gh-borderMuted pb-3">
+            <h3 class="text-sm font-semibold text-gh-text">Appearance & Calendar</h3>
+            <p class="text-xs text-gh-muted">Changes apply immediately across the heatmap and charts.</p>
+          </div>
+
+          <!-- Palette Selector -->
+          <div>
+            <label class="mb-2 block text-xs font-medium text-gh-text">Contribution Heatmap Palette</label>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button type="button" data-settings-palette="green" class="settings-palette-btn flex flex-col gap-2 rounded-lg border border-gh-border bg-gh-bg p-3 text-left transition hover:border-gh-subtle">
+                <span class="text-xs font-medium text-gh-text">GitHub Green</span>
+                <div class="flex gap-1">
+                  <span class="h-3 w-3 rounded-sm bg-[#161b22] border border-white/10"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#0e4429]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#006d32]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#26a641]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#39d353]"></span>
+                </div>
+              </button>
+              <button type="button" data-settings-palette="blue" class="settings-palette-btn flex flex-col gap-2 rounded-lg border border-gh-border bg-gh-bg p-3 text-left transition hover:border-gh-subtle">
+                <span class="text-xs font-medium text-gh-text">Ocean Blue</span>
+                <div class="flex gap-1">
+                  <span class="h-3 w-3 rounded-sm bg-[#161b22] border border-white/10"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#0c2d6b]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#1158c7]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#388bfd]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#58a6ff]"></span>
+                </div>
+              </button>
+              <button type="button" data-settings-palette="sunset" class="settings-palette-btn flex flex-col gap-2 rounded-lg border border-gh-border bg-gh-bg p-3 text-left transition hover:border-gh-subtle">
+                <span class="text-xs font-medium text-gh-text">Sunset Glow</span>
+                <div class="flex gap-1">
+                  <span class="h-3 w-3 rounded-sm bg-[#161b22] border border-white/10"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#5b1e16]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#9e3824]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#db6d28]"></span>
+                  <span class="h-3 w-3 rounded-sm bg-[#f78166]"></span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Week Start & Default Year -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="settings-week-start" class="mb-1.5 block text-xs font-medium text-gh-text">Week Starts On</label>
+              <select id="settings-week-start" class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 text-xs text-gh-text focus:border-emerald-500 focus:outline-none">
+                <option value="sun">Sunday</option>
+                <option value="mon">Monday</option>
+              </select>
+            </div>
+            <div>
+              <label for="settings-default-year" class="mb-1.5 block text-xs font-medium text-gh-text">Default Year</label>
+              <select id="settings-default-year" class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none">
+                <option value="2024">2024</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Demo Data Management -->
+        <section class="rounded-xl border border-gh-border bg-gh-card p-5 space-y-4">
+          <div class="flex items-start justify-between gap-2 border-b border-gh-borderMuted pb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gh-text">Demo Data Management</h3>
+              <p class="text-xs text-gh-muted">Preview a full year of entries without mixing them into your real data.</p>
+            </div>
+            <span id="settings-demo-count-badge" class="shrink-0 rounded-full border border-gh-border bg-gh-bg px-2.5 py-1 font-mono text-[11px] text-gh-muted">
+              0 demo entries
+            </span>
+          </div>
+
+          <p class="text-xs leading-relaxed text-gh-muted">
+            Every entry created by <strong class="text-gh-text">Load Demo Data</strong> is tagged internally with <code class="rounded bg-gh-bg px-1 py-0.5 font-mono text-[11px] text-emerald-400">isDemo: true</code>. Removing demo data will <strong class="text-gh-text">only delete tagged demo entries</strong> and strictly preserve any entries you created or edited yourself.
+          </p>
+
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            <button type="button" id="btn-settings-load-demo" class="inline-flex items-center gap-2 rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2ea043]">
+              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4"/></svg>
+              Load Demo Data
+            </button>
+            <button type="button" id="btn-settings-remove-demo" class="inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40">
+              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"/></svg>
+              Remove Demo Data
+            </button>
+          </div>
+        </section>
+
+        <!-- Backup & Portability -->
+        <section class="rounded-xl border border-gh-border bg-gh-card p-5 lg:col-span-2">
+          <div class="mb-4 border-b border-gh-borderMuted pb-3">
+            <h3 class="text-sm font-semibold text-gh-text">Backup & Data Portability</h3>
+            <p class="text-xs text-gh-muted">All data is stored locally in your browser via <code class="font-mono text-[11px] text-gh-text">localStorage</code>. Export or import your main data and private health data separately.</p>
+          </div>
+          <div class="space-y-4">
+            <!-- Separate Export / Import Cards -->
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <!-- Non-Health Data -->
+              <div class="rounded-lg border border-gh-border bg-gh-bg p-4 space-y-3">
+                <div>
+                  <h4 class="text-xs font-semibold text-gh-text">Main Data (Non-Health)</h4>
+                  <p class="text-[11px] text-gh-muted">Daily ranks, sleep, journal entries, targets, and settings.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="btn-export-main-json" class="inline-flex items-center gap-1.5 rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+                    <svg class="h-3.5 w-3.5 text-gh-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3"/></svg>
+                    Export Main JSON
+                  </button>
+                  <label for="input-import-main-json" class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+                    <svg class="h-3.5 w-3.5 text-gh-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m12-6-5-5-5 5m5-5v12"/></svg>
+                    Import Main JSON
+                    <input id="input-import-main-json" type="file" accept=".json,application/json" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- Health Data -->
+              <div class="rounded-lg border border-gh-border bg-gh-bg p-4 space-y-3">
+                <div>
+                  <h4 class="text-xs font-semibold text-gh-text">Health Data Only</h4>
+                  <p class="text-[11px] text-gh-muted">Private PUCAI logs and Bristol stool tracker history.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="btn-export-health-json" class="inline-flex items-center gap-1.5 rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+                    <svg class="h-3.5 w-3.5 text-gh-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3"/></svg>
+                    Export Health JSON
+                  </button>
+                  <label for="input-import-health-json" class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+                    <svg class="h-3.5 w-3.5 text-gh-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m12-6-5-5-5 5m5-5v12"/></svg>
+                    Import Health JSON
+                    <input id="input-import-health-json" type="file" accept=".json,application/json" class="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Danger Zone / Clear Controls -->
+            <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-gh-borderMuted pt-3">
+              <button type="button" id="btn-clear-health-logs" class="inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20">
+                Clear Health Logs Only
+              </button>
+              <button type="button" id="btn-clear-all" class="inline-flex items-center gap-2 rounded-md border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/20">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"/></svg>
+                Clear All Data
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- GitHub Gist Automatic Backup -->
+        <section class="rounded-xl border border-gh-border bg-gh-card p-5 lg:col-span-2 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gh-borderMuted pb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gh-text">GitHub Automatic Backup (Private Gist)</h3>
+              <p class="text-xs text-gh-muted">Backs up your data into <strong class="text-gh-text">two separate files</strong> in your private Gist: <code class="rounded bg-gh-bg px-1 py-0.5 font-mono text-[10px] text-emerald-400">yearcommit-main-backup.json</code> (non-health) and <code class="rounded bg-gh-bg px-1 py-0.5 font-mono text-[10px] text-sky-400">yearcommit-health-backup.json</code> (health only).</p>
+            </div>
+            <span id="gh-backup-status" class="rounded-full border border-gh-border bg-gh-bg px-2.5 py-1 font-mono text-[11px] text-gh-muted">
+              Not connected
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="gh-token-input" class="mb-1.5 block text-xs font-medium text-gh-text">GitHub Personal Access Token</label>
+              <input id="gh-token-input" type="password" autocomplete="off" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+              <p class="mt-1 text-[10px] text-gh-subtle">Stored only on this device in <code class="font-mono">localStorage</code>. Create one in GitHub → Settings → Developer settings → Tokens (classic) with <code class="font-mono">gist</code> checked.</p>
+            </div>
+            <div>
+              <label for="gh-gist-id-input" class="mb-1.5 block text-xs font-medium text-gh-text">Private Gist ID (optional)</label>
+              <input id="gh-gist-id-input" type="text" placeholder="Auto-created on first backup"
+                class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 font-mono text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+              <p class="mt-1 text-[10px] text-gh-subtle">Paste your existing Gist ID on a new iPhone/device to restore your data.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="flex cursor-pointer items-center gap-2 text-xs text-gh-text">
+              <input id="gh-auto-backup-toggle" type="checkbox" class="h-4 w-4 accent-emerald-500 rounded" />
+              Enable automatic backup when saving changes
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="btn-gh-save-config" class="rounded-md border border-gh-border bg-gh-bg px-3 py-1.5 text-xs font-medium text-gh-text transition hover:bg-gh-cardHover">
+                Save Token
+              </button>
+              <button type="button" id="btn-gh-backup-now" class="rounded-md bg-[#238636] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2ea043]">
+                Backup Now
+              </button>
+              <button type="button" id="btn-gh-restore" class="rounded-md border border-sky-500/40 bg-sky-500/10 px-3.5 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20">
+                Restore from GitHub
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== HEATMAP FLOATING TOOLTIP ==================== -->
+  <div id="heatmap-tooltip" class="pointer-events-none fixed z-50 hidden max-w-xs rounded-lg border border-gh-border bg-[#0d1117]/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-sm">
+    <div id="tooltip-date" class="font-semibold text-gh-text"></div>
+    <div id="tooltip-meta" class="mt-1 flex items-center gap-2 font-mono text-[11px] text-gh-muted"></div>
+    <div id="tooltip-snippet" class="mt-1.5 line-clamp-2 text-[11px] italic text-gh-subtle"></div>
+  </div>
+
+  <!-- ==================== JOURNAL SEARCH / BROWSE DRAWER ==================== -->
+  <div id="entries-drawer-backdrop" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-[2px]">
+    <aside class="absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-gh-border bg-gh-card shadow-2xl">
+      <div class="flex items-center justify-between border-b border-gh-border px-4 py-3.5">
+        <div>
+          <h3 class="text-sm font-semibold text-gh-text">Browse Journal Entries</h3>
+          <p id="drawer-count" class="text-[11px] text-gh-muted">0 entries</p>
+        </div>
+        <button id="btn-close-drawer" class="rounded-md p-1.5 text-gh-muted hover:bg-gh-cardHover hover:text-gh-text">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="space-y-2.5 border-b border-gh-borderMuted p-4">
+        <input id="drawer-search" type="text" placeholder="Search reflections, dates, or tags..."
+          class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+        <div class="flex items-center gap-2">
+          <select id="drawer-rank-filter" class="flex-1 rounded-md border border-gh-border bg-gh-bg px-2.5 py-1.5 text-xs text-gh-text focus:outline-none">
+            <option value="all">All Ranks (1–10)</option>
+            <option value="9-10">9–10 — Amazing / Peak</option>
+            <option value="7-8">7–8 — Good</option>
+            <option value="5-6">5–6 — Neutral / Okay</option>
+            <option value="3-4">3–4 — Low</option>
+            <option value="1-2">1–2 — Worst / Rough</option>
+          </select>
+          <select id="drawer-year-filter" class="rounded-md border border-gh-border bg-gh-bg px-2.5 py-1.5 font-mono text-xs text-gh-text focus:outline-none">
+            <option value="selected">Selected Year</option>
+            <option value="all">All Years</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Entries List -->
+      <div id="drawer-list" class="flex-1 space-y-2.5 overflow-y-auto p-4"></div>
+    </aside>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-sm rounded-xl border border-gh-border bg-gh-card p-5 shadow-2xl">
+      <h4 id="confirm-title" class="text-sm font-semibold text-gh-text">Are you sure?</h4>
+      <p id="confirm-message" class="mt-1.5 text-xs leading-relaxed text-gh-muted"></p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="confirm-cancel" class="rounded-md border border-gh-border bg-gh-bg px-3 py-1.5 text-xs font-medium text-gh-text hover:bg-gh-cardHover">Cancel</button>
+        <button id="confirm-ok" class="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ---------------- CONSTANTS & CONFIGURATION ---------------- */
+      const STORAGE_KEY = 'yearcommit_v1';
+      const HEALTH_STORAGE_KEY = 'yearcommit_health_logs';
+      const STOOL_STORAGE_KEY = 'yearcommit_stool_logs';
+      const GH_CONFIG_KEY = 'yearcommit_gh_config';
+      const PALETTES = {
+        green: {
+          name: 'GitHub Green',
+          colors: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'],
+          bar: 'rgba(38, 166, 65, 0.55)',
+          barBorder: '#26a641',
+          line: '#39d353',
+        },
+        blue: {
+          name: 'Ocean Blue',
+          colors: ['#161b22', '#0c2d6b', '#1158c7', '#388bfd', '#58a6ff'],
+          bar: 'rgba(56, 139, 253, 0.5)',
+          barBorder: '#388bfd',
+          line: '#58a6ff',
+        },
+        sunset: {
+          name: 'Sunset Glow',
+          colors: ['#161b22', '#5b1e16', '#9e3824', '#db6d28', '#f78166'],
+          bar: 'rgba(219, 109, 40, 0.55)',
+          barBorder: '#db6d28',
+          line: '#f78166',
+        },
+      };
+
+      const RANK_LABELS = {
+        1: 'Worst',
+        2: 'Rough',
+        3: 'Poor',
+        4: 'Low',
+        5: 'Okay',
+        6: 'Steady',
+        7: 'Good',
+        8: 'Great',
+        9: 'Amazing',
+        10: 'Peak',
+      };
+
+      const AVAILABLE_TAGS = [
+        'Productive', 'Workout', 'Rest', 'Social', 'Stressful',
+        'Creative', 'Focus', 'Travel', 'Outdoors', 'Gratitude',
+      ];
+
+      const DEFAULT_BLOCKS = {
+        statDaysLogged: true,
+        statStreak: true,
+        statAvgRank: true,
+        statAvgSleep: true,
+        statBestMonth: true,
+        blockHeatmap: true,
+        blockEditor: true,
+        blockSleepChart: true,
+        showDemoBanner: true,
+        showJournalTab: true,
+        showTargetsTab: true,
+        showHealthLog: true,
+      };
+
+      const BLOCK_TOGGLE_GROUPS = {
+        stats: [
+          { key: 'statDaysLogged', label: 'Days Logged', desc: 'Stats strip & Targets benchmark' },
+          { key: 'statStreak', label: 'Current Streak', desc: 'Stats strip & Targets benchmark' },
+          { key: 'statAvgRank', label: 'Average Daily Rank', desc: 'Stats strip & Targets benchmark' },
+          { key: 'statAvgSleep', label: 'Average Sleep / Day', desc: 'Stats strip & Targets benchmark' },
+          { key: 'statBestMonth', label: 'Best Month', desc: 'Monthly highlight card on Dashboard' },
+        ],
+        blocks: [
+          { key: 'blockHeatmap', label: 'Year Contribution Heatmap', desc: 'Full-year GitHub commit grid' },
+          { key: 'blockEditor', label: 'Daily Entry & Journal Editor', desc: 'Rank, sleep, tags & notes panel' },
+          { key: 'blockSleepChart', label: 'Average Sleep Per Day Chart', desc: 'Daily bar, 7d rolling avg & target' },
+          { key: 'showDemoBanner', label: 'Demo Data Suggestion', desc: 'Empty-state preview prompt on Dashboard' },
+        ],
+        tabs: [
+          { key: 'showJournalTab', label: 'Journal Tab', desc: 'Dedicated searchable reflection view' },
+          { key: 'showTargetsTab', label: 'Targets Page', desc: 'Core benchmarks & custom yearly goals' },
+          { key: 'showHealthLog', label: 'Health Log (PUCAI & Stool)', desc: 'Discreet symptom & Bristol tracker tab' },
+        ],
+      };
+
+      const BRISTOL_TYPES = [
+        { type: 1, label: 'Type 1', desc: 'Separate hard lumps (severe constipation)' },
+        { type: 2, label: 'Type 2', desc: 'Lumpy, sausage-shaped (mild constipation)' },
+        { type: 3, label: 'Type 3', desc: 'Sausage with cracks on surface' },
+        { type: 4, label: 'Type 4', desc: 'Smooth, soft sausage/snake (ideal)' },
+        { type: 5, label: 'Type 5', desc: 'Soft blobs with clear-cut edges' },
+        { type: 6, label: 'Type 6', desc: 'Fluffy pieces, ragged edges (mushy)' },
+        { type: 7, label: 'Type 7', desc: 'Watery, no solid pieces (liquid)' },
+      ];
+
+      const PUCAI_QUESTIONS = [
+        {
+          key: 'abdominalPain',
+          title: '1. Abdominal Pain',
+          note: 'MDCalc PUCAI',
+          options: [
+            { label: 'No pain', score: 0 },
+            { label: 'Pain can be ignored', score: 5 },
+            { label: 'Pain cannot be ignored', score: 10 },
+          ],
+        },
+        {
+          key: 'rectalBleeding',
+          title: '2. Rectal Bleeding',
+          note: 'MDCalc PUCAI',
+          options: [
+            { label: 'None', score: 0 },
+            { label: 'Small amount only, in <50% of stools', score: 10 },
+            { label: 'Small amount with most stools', score: 20 },
+            { label: 'Large amount (>50% of stools)', score: 30 },
+          ],
+        },
+        {
+          key: 'stoolConsistency',
+          title: '3. Stool Consistency (most stools)',
+          note: 'MDCalc PUCAI',
+          options: [
+            { label: 'Formed', score: 0 },
+            { label: 'Partially formed', score: 5 },
+            { label: 'Completely unformed', score: 10 },
+          ],
+        },
+        {
+          key: 'stoolFrequency',
+          title: '4. Number of Stools / 24h',
+          note: 'MDCalc PUCAI',
+          options: [
+            { label: '0–2 stools', score: 0 },
+            { label: '3–5 stools', score: 5 },
+            { label: '6–8 stools', score: 10 },
+            { label: '>8 stools', score: 15 },
+          ],
+        },
+        {
+          key: 'nocturnalStools',
+          title: '5. Nocturnal Stools (any episode)',
+          note: 'MDCalc PUCAI',
+          options: [
+            { label: 'No', score: 0 },
+            { label: 'Yes', score: 10 },
+          ],
+        },
+        {
+          key: 'activityLevel',
+          title: '6. Activity Level',
+          note: 'MDCalc PUCAI',
+          options: [
+            { label: 'No limitation of activity', score: 0 },
+            { label: 'Occasional limitation of activity', score: 5 },
+            { label: 'Severe restricted activity', score: 10 },
+          ],
+        },
+      ];
+
+      const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+      /* ---------------- STATE ---------------- */
+      function toISODate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function toDateTimeLocal(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        const hh = String(date.getHours()).padStart(2, '0');
+        const mm = String(date.getMinutes()).padStart(2, '0');
+        return `${y}-${m}-${d}T${hh}:${mm}`;
+      }
+
+      function formatStoolTimestamp(key) {
+        if (!key) return '';
+        if (key.includes('T')) {
+          const [datePart, timePart] = key.split('T');
+          return `${datePart} ${timePart.slice(0, 5)}`;
+        }
+        return key;
+      }
+
+      function formatLongDateTime(key) {
+        if (!key) return '';
+        if (key.includes('T')) {
+          const dt = new Date(key);
+          if (!Number.isNaN(dt.getTime())) {
+            return dt.toLocaleString('en-US', {
+              weekday: 'short',
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            });
+          }
+        }
+        return formatLongDate(key);
+      }
+
+      function parseISODate(iso) {
+        const dateOnly = String(iso).split('T')[0];
+        const [y, m, d] = dateOnly.split('-').map(Number);
+        return new Date(y, (m || 1) - 1, d || 1);
+      }
+
+      function addDays(iso, delta) {
+        const dt = parseISODate(iso);
+        dt.setDate(dt.getDate() + delta);
+        return toISODate(dt);
+      }
+
+      function getDaysInYear(year) {
+        const days = [];
+        const cursor = new Date(year, 0, 1);
+        while (cursor.getFullYear() === year) {
+          days.push(toISODate(cursor));
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        return days;
+      }
+
+      function formatLongDate(iso) {
+        const dt = parseISODate(iso);
+        return dt.toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        });
+      }
+
+      function getRankColor(rank, palette) {
+        const colors = palette.colors;
+        if (!rank || rank <= 0) return colors[0];
+        if (rank <= 2) return colors[1];
+        if (rank <= 4) return colors[2];
+        if (rank <= 6) return colors[3];
+        return colors[4];
+      }
+
+      function getRankCellStyle(rank, palette) {
+        const bg = getRankColor(rank, palette);
+        const filter = rank >= 9 ? 'brightness(1.12) saturate(1.12)' : 'none';
+        return { bg, filter };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          scheduleGitHubBackup();
+        } catch (err) {
+          showToast('Could not save data to localStorage.', 'error');
+        }
+      }
+
+      function saveHealthLogs() {
+        try {
+          localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
+          scheduleGitHubBackup();
+        } catch (err) {
+          showToast('Could not save health logs.', 'error');
+        }
+      }
+
+      function saveStoolLogs() {
+        try {
+          localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
+          scheduleGitHubBackup();
+        } catch (err) {
+          showToast('Could not save stool logs.', 'error');
+        }
+      }
+
+      function loadGitHubConfig() {
+        try {
+          const raw = localStorage.getItem(GH_CONFIG_KEY);
+          if (raw) return Object.assign({ token: '', gistId: '', autoBackup: false, lastBackup: null }, JSON.parse(raw));
+        } catch (err) {}
+        return { token: '', gistId: '', autoBackup: false, lastBackup: null };
+      }
+
+      function saveGitHubConfig() {
+        try {
+          localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(ghConfig));
+        } catch (err) {}
+      }
+
+      let ghConfig = loadGitHubConfig();
+      let ghBackupTimer = null;
+
+      function updateGitHubStatusUI(text, tone = 'muted') {
+        const el = document.getElementById('gh-backup-status');
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'rounded-full border px-2.5 py-1 font-mono text-[11px] ';
+        if (tone === 'ok') el.className += 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+        else if (tone === 'error') el.className += 'border-rose-500/40 bg-rose-500/10 text-rose-300';
+        else if (tone === 'busy') el.className += 'border-sky-500/40 bg-sky-500/10 text-sky-300';
+        else el.className += 'border-gh-border bg-gh-bg text-gh-muted';
+      }
+
+      function scheduleGitHubBackup() {
+        if (!ghConfig.autoBackup || !ghConfig.token) return;
+        clearTimeout(ghBackupTimer);
+        ghBackupTimer = setTimeout(() => {
+          backupToGitHub(true);
+        }, 1800);
+      }
+
+      async function backupToGitHub(silent = false) {
+        if (!ghConfig.token) {
+          if (!silent) showToast('Add your GitHub token in Settings first.', 'error');
+          return;
+        }
+        updateGitHubStatusUI('Backing up...', 'busy');
+        const mainPayload = JSON.stringify({
+          type: 'yearcommit-main',
+          entries: state.entries,
+          settings: state.settings,
+          customTargets: state.customTargets,
+        }, null, 2);
+        const healthPayload = JSON.stringify({
+          type: 'yearcommit-health',
+          healthLogs,
+          stoolLogs,
+        }, null, 2);
+        const body = {
+          description: 'YearCommit automatic backup (separated main & health data)',
+          public: false,
+          files: {
+            'yearcommit-main-backup.json': { content: mainPayload },
+            'yearcommit-health-backup.json': { content: healthPayload },
+          },
+        };
+        try {
+          const isUpdate = Boolean(ghConfig.gistId);
+          const url = isUpdate
+            ? `https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`
+            : 'https://api.github.com/gists';
+          const res = await fetch(url, {
+            method: isUpdate ? 'PATCH' : 'POST',
+            headers: {
+              Authorization: `token ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) throw new Error(`GitHub API error (${res.status})`);
+          const data = await res.json();
+          ghConfig.gistId = data.id;
+          ghConfig.lastBackup = new Date().toLocaleString();
+          saveGitHubConfig();
+          const idInput = document.getElementById('gh-gist-id-input');
+          if (idInput) idInput.value = ghConfig.gistId;
+          updateGitHubStatusUI(`Backed up: ${ghConfig.lastBackup}`, 'ok');
+          if (!silent) showToast('Backed up main & health data separately to private Gist!');
+        } catch (err) {
+          updateGitHubStatusUI('Backup failed', 'error');
+          if (!silent) showToast(err.message || 'GitHub backup failed.', 'error');
+        }
+      }
+
+      async function restoreFromGitHub() {
+        if (!ghConfig.token || !ghConfig.gistId) {
+          showToast('Enter both your GitHub token and Gist ID to restore.', 'error');
+          return;
+        }
+        updateGitHubStatusUI('Restoring...', 'busy');
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
+            headers: {
+              Authorization: `token ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json',
+            },
+          });
+          if (!res.ok) throw new Error(`GitHub API error (${res.status})`);
+          const data = await res.json();
+          const files = data.files || {};
+          const mainFile = files['yearcommit-main-backup.json'];
+          const healthFile = files['yearcommit-health-backup.json'];
+          const legacyFile = files['yearcommit-backup.json'];
+
+          if (!mainFile && !healthFile && !legacyFile) {
+            throw new Error('Backup files not found in Gist.');
+          }
+
+          // Restore separated main (non-health) data
+          if (mainFile && mainFile.content) {
+            const parsedMain = JSON.parse(mainFile.content);
+            if (parsedMain.entries) state.entries = parsedMain.entries;
+            if (parsedMain.settings) {
+              state.settings = Object.assign(state.settings, parsedMain.settings);
+              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsedMain.settings.blocks || {});
+            }
+            if (Array.isArray(parsedMain.customTargets)) state.customTargets = parsedMain.customTargets;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          }
+
+          // Restore separated health data
+          if (healthFile && healthFile.content) {
+            const parsedHealth = JSON.parse(healthFile.content);
+            if (parsedHealth.healthLogs && typeof parsedHealth.healthLogs === 'object') {
+              healthLogs = parsedHealth.healthLogs;
+              localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
+            }
+            if (parsedHealth.stoolLogs && typeof parsedHealth.stoolLogs === 'object') {
+              stoolLogs = parsedHealth.stoolLogs;
+              localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
+            }
+          }
+
+          // Fallback for legacy single-file backup
+          if (!mainFile && !healthFile && legacyFile && legacyFile.content) {
+            const parsed = JSON.parse(legacyFile.content);
+            if (parsed.entries) state.entries = parsed.entries;
+            if (parsed.settings) {
+              state.settings = Object.assign(state.settings, parsed.settings);
+              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsed.settings.blocks || {});
+            }
+            if (Array.isArray(parsed.customTargets)) state.customTargets = parsed.customTargets;
+            if (parsed.healthLogs && typeof parsed.healthLogs === 'object') {
+              healthLogs = parsed.healthLogs;
+              localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
+            }
+            if (parsed.stoolLogs && typeof parsed.stoolLogs === 'object') {
+              stoolLogs = parsed.stoolLogs;
+              localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          }
+
+          updateGitHubStatusUI('Restored successfully', 'ok');
+          refreshAll();
+          showToast('Restored separated data from GitHub Gist!');
+        } catch (err) {
+          updateGitHubStatusUI('Restore failed', 'error');
+          showToast(err.message || 'Restore from GitHub failed.', 'error');
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              state.entries = parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {};
+              state.settings = Object.assign(
+                {
+                  palette: 'green',
+                  sleepTarget: 8,
+                  rankTarget: 7.5,
+                  daysTarget: 300,
+                  streakTarget: 30,
+                  weekStart: 'sun',
+                  defaultYear: 2027,
+                  rankScale: 10,
+                  blocks: { ...DEFAULT_BLOCKS },
+                },
+                parsed.settings || {}
+              );
+              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, state.settings.blocks || {});
+              state.customTargets = Array.isArray(parsed.customTargets) ? parsed.customTargets : [];
+            }
+          }
+          const hRaw = localStorage.getItem(HEALTH_STORAGE_KEY);
+          healthLogs = hRaw ? JSON.parse(hRaw) || {} : {};
+          const sRaw = localStorage.getItem(STOOL_STORAGE_KEY);
+          stoolLogs = sRaw ? JSON.parse(sRaw) || {} : {};
+        } catch (err) {
+          healthLogs = {};
+          stoolLogs = {};
+        }
+        selectedYear = parseInt(state.settings.defaultYear, 10) || 2027;
+        selectedDate = todayISO.startsWith(String(selectedYear)) ? todayISO : `${selectedYear}-01-01`;
+        healthSelectedDate = selectedDate;
+        stoolSelectedDate = toDateTimeLocal(new Date());
+      }
+
+      const todayDate = new Date();
+      const todayISO = toISODate(todayDate);
+
+      let activeView = 'dashboard';
+      let sleepChart = null;
+      let stoolChart = null;
+      let confirmCallback = null;
+      let selectedYear = 2027;
+      let selectedDate = todayISO;
+      let draftRank = 0;
+      let draftTags = new Set();
+      let chartRange = 'year';
+
+      let state = {
+        entries: {},
+        settings: {
+          palette: 'green',
+          sleepTarget: 8,
+          rankTarget: 7.5,
+          daysTarget: 300,
+          streakTarget: 30,
+          weekStart: 'sun', // 'sun' | 'mon'
+          defaultYear: 2027,
+          rankScale: 10,
+          blocks: { ...DEFAULT_BLOCKS },
+        },
+        customTargets: [],
+      };
+
+      let healthLogs = {}; // Stored separately under HEALTH_STORAGE_KEY
+      let healthSelectedDate = todayISO;
+      let pucaiDraft = {
+        abdominalPain: 0,
+        rectalBleeding: 0,
+        stoolConsistency: 0,
+        stoolFrequency: 0,
+        nocturnalStools: 0,
+        activityLevel: 0,
+      };
+      let pucaiChart = null;
+
+      let stoolLogs = {}; // Stored separately under STOOL_STORAGE_KEY
+      let stoolSelectedDate = toDateTimeLocal(new Date());
+      let stoolBristolDraft = 4;
+      function getPalette() {
+        return PALETTES[state.settings.palette] || PALETTES.green;
+      }
+
+      function getDemoEntryCount() {
+        return Object.values(state.entries).filter((e) => e && e.isDemo === true).length;
+      }
+
+      function getYearMetrics() {
+        const days = getDaysInYear(selectedYear);
+        let loggedCount = 0;
+        let rankSum = 0;
+        let rankCount = 0;
+        let sleepSum = 0;
+        let sleepCount = 0;
+        const monthBuckets = Array.from({ length: 12 }, () => ({ sum: 0, count: 0 }));
+
+        days.forEach((iso) => {
+          const e = state.entries[iso];
+          if (!e) return;
+          loggedCount++;
+          if (typeof e.rank === 'number' && e.rank > 0) {
+            rankSum += e.rank;
+            rankCount++;
+            const m = parseInt(iso.split('-')[1], 10) - 1;
+            monthBuckets[m].sum += e.rank;
+            monthBuckets[m].count++;
+          }
+          if (typeof e.sleep === 'number') {
+            sleepSum += e.sleep;
+            sleepCount++;
+          }
+        });
+
+        let streak = 0;
+        const anchor = days.includes(todayISO) ? todayISO : days[days.length - 1];
+        let cursor = anchor;
+        while (state.entries[cursor] && cursor.startsWith(`${selectedYear}-`)) {
+          streak++;
+          cursor = addDays(cursor, -1);
+        }
+
+        let bestMonth = null;
+        monthBuckets.forEach((b, idx) => {
+          if (b.count > 0) {
+            const avg = b.sum / b.count;
+            if (!bestMonth || avg > bestMonth.avg) {
+              bestMonth = { index: idx, name: MONTH_FULL[idx], avg };
+            }
+          }
+        });
+
+        return {
+          totalDays: days.length,
+          loggedCount,
+          streak,
+          avgRank: rankCount > 0 ? rankSum / rankCount : null,
+          avgSleep: sleepCount > 0 ? sleepSum / sleepCount : null,
+          bestMonth,
+        };
+      }
+
+      function renderStats() {
+        const { totalDays, loggedCount, streak, avgRank, avgSleep, bestMonth } = getYearMetrics();
+
+        document.getElementById('stat-days-logged').textContent = loggedCount;
+        document.getElementById('stat-days-total').textContent = `/ ${totalDays}`;
+        document.getElementById('stat-streak').textContent = streak;
+        document.getElementById('stat-avg-rank').textContent = avgRank !== null ? avgRank.toFixed(1) : '—';
+        document.getElementById('stat-avg-sleep').textContent = avgSleep !== null ? avgSleep.toFixed(1) : '—';
+
+        if (bestMonth) {
+          document.getElementById('stat-best-month').textContent = bestMonth.name;
+          document.getElementById('stat-best-month-score').textContent = `${bestMonth.avg.toFixed(1)}/10`;
+        } else {
+          document.getElementById('stat-best-month').textContent = '—';
+          document.getElementById('stat-best-month-score').textContent = '';
+        }
+
+        document.getElementById('heatmap-commit-count').textContent = loggedCount;
+        document.getElementById('heatmap-year-label').textContent = selectedYear;
+
+        const badge = document.getElementById('nav-streak-badge');
+        if (badge) {
+          badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>${streak}d streak`;
+        }
+
+        const banner = document.getElementById('demo-banner');
+        document.getElementById('demo-banner-year').textContent = selectedYear;
+        if (loggedCount === 0 && getBlocks().showDemoBanner) {
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+        } else {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }
+      }
+
+      function switchView(viewName) {
+        activeView = viewName;
+        const views = {
+          dashboard: 'view-dashboard',
+          journal: 'view-journal',
+          targets: 'view-targets',
+          health: 'view-health',
+          settings: 'view-settings',
+        };
+        Object.entries(views).forEach(([key, id]) => {
+          document.getElementById(id).classList.toggle('hidden', key !== viewName);
+        });
+        document.querySelectorAll('[data-view-tab]').forEach((btn) => {
+          const isActive = btn.dataset.viewTab === viewName;
+          btn.classList.toggle('bg-gh-bg', isActive);
+          btn.classList.toggle('text-gh-text', isActive);
+          btn.classList.toggle('font-semibold', isActive);
+          btn.classList.toggle('shadow-sm', isActive);
+          btn.classList.toggle('text-gh-muted', !isActive);
+          btn.classList.toggle('font-medium', !isActive);
+        });
+
+        if (viewName === 'journal') renderJournalPage();
+        if (viewName === 'targets') renderTargetsPage();
+        if (viewName === 'health') renderHealthPage();
+        if (viewName === 'settings') renderSettingsPage();
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        confirmCallback = onConfirm;
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        confirmCallback = null;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'border-emerald-500/40 bg-gh-card text-emerald-300',
+          error: 'border-rose-500/40 bg-gh-card text-rose-300',
+          info: 'border-gh-border bg-gh-card text-gh-text',
+        };
+        toast.className = `toast-enter pointer-events-auto rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-xl ${styles[type] || styles.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      /* ---------------- BLOCK VISIBILITY ---------------- */
+      function getBlocks() {
+        return Object.assign({ ...DEFAULT_BLOCKS }, state.settings.blocks || {});
+      }
+
+      function applyVisibility() {
+        const b = getBlocks();
+
+        document.getElementById('nav-tab-journal').classList.toggle('hidden', !b.showJournalTab);
+        document.getElementById('nav-tab-targets').classList.toggle('hidden', !b.showTargetsTab);
+        document.getElementById('nav-tab-health').classList.toggle('hidden', !b.showHealthLog);
+
+        if (activeView === 'journal' && !b.showJournalTab) switchView('dashboard');
+        if (activeView === 'targets' && !b.showTargetsTab) switchView('dashboard');
+        if (activeView === 'health' && !b.showHealthLog) switchView('dashboard');
+
+        const statCards = [
+          { id: 'stat-card-days', visible: b.statDaysLogged },
+          { id: 'stat-card-streak', visible: b.statStreak },
+          { id: 'stat-card-rank', visible: b.statAvgRank },
+          { id: 'stat-card-sleep', visible: b.statAvgSleep },
+          { id: 'stat-card-best-month', visible: b.statBestMonth },
+        ];
+        let visibleStatCount = 0;
+        statCards.forEach(({ id, visible }) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('hidden', !visible);
+          if (visible) visibleStatCount++;
+        });
+
+        const statsSection = document.getElementById('dashboard-stats-section');
+        statsSection.className = 'grid gap-3';
+        if (visibleStatCount === 0) statsSection.classList.add('hidden');
+        else if (visibleStatCount === 1) statsSection.classList.add('grid-cols-1');
+        else if (visibleStatCount === 2) statsSection.classList.add('grid-cols-1', 'sm:grid-cols-2');
+        else if (visibleStatCount === 3) statsSection.classList.add('grid-cols-1', 'sm:grid-cols-3');
+        else if (visibleStatCount === 4) statsSection.classList.add('grid-cols-2', 'lg:grid-cols-4');
+        else statsSection.classList.add('grid-cols-2', 'sm:grid-cols-3', 'lg:grid-cols-5');
+
+        const bestMonthCard = document.getElementById('stat-card-best-month');
+        if (bestMonthCard) {
+          bestMonthCard.classList.toggle('col-span-2', visibleStatCount === 5);
+          bestMonthCard.classList.toggle('sm:col-span-1', visibleStatCount === 5);
+        }
+
+        document.getElementById('block-heatmap-section').classList.toggle('hidden', !b.blockHeatmap);
+        document.getElementById('block-editor-section').classList.toggle('hidden', !b.blockEditor);
+        document.getElementById('block-sleep-chart-section').classList.toggle('hidden', !b.blockSleepChart);
+
+        const { loggedCount } = getYearMetrics();
+        const banner = document.getElementById('demo-banner');
+        document.getElementById('demo-banner-year').textContent = selectedYear;
+        if (loggedCount === 0 && b.showDemoBanner) {
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+        } else {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }
+      }
+
+      /* ---------------- HEATMAP RENDERING ---------------- */
+      function renderHeatmap() {
+        const palette = getPalette();
+
+        const legendMap = [
+          { label: '0: Unlogged', color: palette.colors[0] },
+          { label: '1–2: Worst / Rough', color: palette.colors[1] },
+          { label: '3–4: Low', color: palette.colors[2] },
+          { label: '5–6: Neutral / Okay', color: palette.colors[3] },
+          { label: '7–8: Good', color: palette.colors[4] },
+          { label: '9–10: Amazing / Peak', color: palette.colors[4], bright: true },
+        ];
+        const legend = document.getElementById('heatmap-legend');
+        legend.innerHTML = legendMap
+          .map((item) => `<span title="${item.label}" class="inline-block h-[11px] w-[11px] rounded-[2px] border border-white/5" style="background:${item.color};${item.bright ? 'filter:brightness(1.12) saturate(1.12);' : ''}"></span>`)
+          .join('');
+
+        const weekStartMon = state.settings.weekStart === 'mon';
+        document.getElementById('btn-week-start').textContent = weekStartMon ? 'Start: Mon' : 'Start: Sun';
+        const weekdaysEl = document.getElementById('heatmap-weekdays');
+        const labels = weekStartMon
+          ? ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
+          : ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+        weekdaysEl.innerHTML = labels.map((l) => `<span class="leading-[12px]">${l}</span>`).join('');
+
+        const days = getDaysInYear(selectedYear);
+        const firstDay = parseISODate(days[0]);
+        let startOffset = firstDay.getDay();
+        if (weekStartMon) startOffset = (startOffset + 6) % 7;
+
+        const padded = Array(startOffset).fill(null).concat(days);
+        const weeks = [];
+        for (let i = 0; i < padded.length; i += 7) {
+          const chunk = padded.slice(i, i + 7);
+          while (chunk.length < 7) chunk.push(null);
+          weeks.push(chunk);
+        }
+
+        const monthsEl = document.getElementById('heatmap-months');
+        let lastMonth = -1;
+        const monthCells = weeks.map((week) => {
+          const firstReal = week.find((d) => d !== null);
+          if (!firstReal) return '';
+          const m = parseInt(firstReal.split('-')[1], 10) - 1;
+          if (m !== lastMonth) {
+            lastMonth = m;
+            return MONTH_NAMES[m];
+          }
+          return '';
+        });
+
+        monthsEl.innerHTML = monthCells
+          .map((lbl) => `<span class="inline-block w-[15.5px] shrink-0 overflow-visible whitespace-nowrap">${lbl}</span>`)
+          .join('');
+
+        const gridEl = document.getElementById('heatmap-grid');
+        gridEl.innerHTML = '';
+
+        weeks.forEach((week) => {
+          const col = document.createElement('div');
+          col.className = 'flex flex-col gap-[3.5px]';
+
+          week.forEach((iso) => {
+            const cell = document.createElement('div');
+            if (!iso) {
+              cell.className = 'heat-cell empty-pad';
+              col.appendChild(cell);
+              return;
+            }
+
+            const entry = state.entries[iso];
+            const rank = entry && entry.rank ? entry.rank : 0;
+            const style = getRankCellStyle(rank, palette);
+            cell.className = 'heat-cell';
+            if (iso === selectedDate) cell.classList.add('selected');
+            cell.style.backgroundColor = style.bg;
+            if (style.filter !== 'none') cell.style.filter = style.filter;
+            cell.dataset.date = iso;
+
+            cell.addEventListener('mouseenter', (e) => showTooltip(e, iso));
+            cell.addEventListener('mousemove', positionTooltip);
+            cell.addEventListener('mouseleave', hideTooltip);
+            cell.addEventListener('click', () => selectDate(iso));
+
+            col.appendChild(cell);
+          });
+
+          gridEl.appendChild(col);
+        });
+      }
+
+      function applyTheme() {
+        const palette = getPalette();
+        const root = document.documentElement;
+        root.style.setProperty('--accent', palette.line);
+        root.style.setProperty('--accent-soft', palette.barBorder);
+        // Also tint primary save buttons to match selected theme
+        document.querySelectorAll('button[type="submit"], #btn-gh-backup-now, #btn-settings-load-demo').forEach((btn) => {
+          btn.style.backgroundColor = palette.barBorder;
+        });
+      }
+
+      /* ---------------- TOOLTIP ---------------- */
+      const tooltipEl = document.getElementById('heatmap-tooltip');
+      function showTooltip(e, iso) {
+        const entry = state.entries[iso];
+        document.getElementById('tooltip-date').textContent = formatLongDate(iso);
+
+        const metaEl = document.getElementById('tooltip-meta');
+        const snippetEl = document.getElementById('tooltip-snippet');
+
+        if (!entry) {
+          metaEl.innerHTML = `<span>No entry logged</span>`;
+          snippetEl.textContent = 'Click to add a 1–10 rank, sleep & note.';
+        } else {
+          const palette = getPalette();
+          const r = entry.rank || 0;
+          const color = r > 0 ? getRankColor(r, palette) : '#8b949e';
+          const sleepText = typeof entry.sleep === 'number' ? `• ${entry.sleep}h sleep` : '';
+          const demoTag = entry.isDemo ? `<span class="rounded bg-amber-500/20 px-1 text-[9px] text-amber-300">DEMO</span>` : '';
+          metaEl.innerHTML = `<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-sm" style="background:${color}"></span>${r}/10 (${RANK_LABELS[r] || ''})</span><span>${sleepText}</span>${demoTag}`;
+
+          if (entry.journal && entry.journal.trim()) {
+            const clean = entry.journal.trim();
+            snippetEl.textContent = `"${clean.length > 95 ? clean.slice(0, 95) + '…' : clean}"`;
+          } else if (entry.tags && entry.tags.length > 0) {
+            snippetEl.textContent = entry.tags.map((t) => `#${t}`).join(' ');
+          } else {
+            snippetEl.textContent = '';
+          }
+        }
+
+        tooltipEl.classList.remove('hidden');
+        positionTooltip(e);
+      }
+
+      function positionTooltip(e) {
+        const pad = 14;
+        const rect = tooltipEl.getBoundingClientRect();
+        let x = e.clientX + pad;
+        let y = e.clientY + pad;
+        if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height - pad;
+        tooltipEl.style.left = `${x}px`;
+        tooltipEl.style.top = `${y}px`;
+      }
+
+      function hideTooltip() {
+        tooltipEl.classList.add('hidden');
+      }
+
+      /* ---------------- DAILY ENTRY EDITOR ---------------- */
+      function renderRankButtons() {
+        const palette = getPalette();
+        const container = document.getElementById('rank-buttons');
+        container.innerHTML = '';
+
+        for (let r = 1; r <= 10; r++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSelected = draftRank === r;
+          btn.className = `flex flex-col items-center justify-center rounded-lg border px-1 py-1.5 transition ${
+            isSelected
+              ? 'border-white/70 shadow-md scale-[1.04]'
+              : 'border-gh-border bg-gh-bg hover:border-gh-subtle'
+          }`;
+
+          if (isSelected) {
+            btn.style.backgroundColor = getRankColor(r, palette);
+            btn.style.color = r >= 7 ? '#0d1117' : '#e6edf3';
+          }
+
+          btn.innerHTML = `
+            <span class="font-mono text-xs font-bold leading-tight">${r}</span>
+            <span class="text-[9px] leading-tight ${isSelected ? 'opacity-90' : 'text-gh-muted'}">${RANK_LABELS[r]}</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            draftRank = r;
+            updateRankLabel();
+            renderRankButtons();
+          });
+
+          container.appendChild(btn);
+        }
+        updateRankLabel();
+      }
+
+      function updateRankLabel() {
+        const el = document.getElementById('editor-rank-label');
+        el.textContent = draftRank > 0 ? `${draftRank} / 10 — ${RANK_LABELS[draftRank] || ''}` : 'Select a rank (1–10)';
+      }
+
+      function renderTagChips() {
+        const container = document.getElementById('tag-chips');
+        container.innerHTML = '';
+        AVAILABLE_TAGS.forEach((tag) => {
+          const active = draftTags.has(tag);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+            active
+              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              : 'border-gh-border bg-gh-bg text-gh-muted hover:border-gh-subtle hover:text-gh-text'
+          }`;
+          chip.textContent = tag;
+          chip.addEventListener('click', () => {
+            if (draftTags.has(tag)) draftTags.delete(tag);
+            else draftTags.add(tag);
+            renderTagChips();
+          });
+          container.appendChild(chip);
+        });
+      }
+
+      function loadEntryIntoEditor(iso) {
+        selectedDate = iso;
+        document.getElementById('editor-date-display').textContent = formatLongDate(iso);
+
+        const entry = state.entries[iso];
+        const demoPill = document.getElementById('editor-demo-pill');
+        if (entry) {
+          draftRank = entry.rank || 0;
+          draftTags = new Set(entry.tags || []);
+          const sleepVal = typeof entry.sleep === 'number' ? entry.sleep : 7.5;
+          document.getElementById('sleep-slider').value = sleepVal;
+          document.getElementById('sleep-number').value = sleepVal;
+          document.getElementById('journal-text').value = entry.journal || '';
+          document.getElementById('btn-delete-entry').classList.remove('hidden');
+          document.getElementById('save-status').textContent = 'Logged';
+          demoPill.classList.toggle('hidden', !entry.isDemo);
+        } else {
+          draftRank = 0;
+          draftTags = new Set();
+          document.getElementById('sleep-slider').value = 7.5;
+          document.getElementById('sleep-number').value = 7.5;
+          document.getElementById('journal-text').value = '';
+          document.getElementById('btn-delete-entry').classList.add('hidden');
+          document.getElementById('save-status').textContent = 'Not logged';
+          demoPill.classList.add('hidden');
+        }
+
+        updateJournalCount();
+        renderRankButtons();
+        renderTagChips();
+      }
+
+      function updateJournalCount() {
+        const len = document.getElementById('journal-text').value.length;
+        document.getElementById('journal-char-count').textContent = `${len} chars`;
+      }
+
+      function selectDate(iso) {
+        const y = parseInt(iso.split('-')[0], 10);
+        if (y !== selectedYear) {
+          selectedYear = y;
+          document.getElementById('year-select').value = String(y);
+        }
+        loadEntryIntoEditor(iso);
+        renderHeatmap();
+        renderStats();
+        renderSleepChart();
+        if (activeView !== 'dashboard') switchView('dashboard');
+      }
+
+      /* ---------------- SLEEP ANALYTICS CHART ---------------- */
+      function renderSleepChart() {
+        const ctx = document.getElementById('sleep-chart');
+        const palette = getPalette();
+        const target = parseFloat(state.settings.sleepTarget) || 8;
+        const days = getDaysInYear(selectedYear);
+
+        const hasAnySleep = days.some((d) => state.entries[d] && typeof state.entries[d].sleep === 'number');
+        const emptyState = document.getElementById('chart-empty-state');
+        if (!hasAnySleep) {
+          emptyState.classList.remove('hidden');
+          emptyState.classList.add('flex');
+        } else {
+          emptyState.classList.add('hidden');
+          emptyState.classList.remove('flex');
+        }
+
+        let labels = [];
+        let dailyData = [];
+        let avgData = [];
+        let targetData = [];
+
+        if (chartRange === 'monthly') {
+          labels = MONTH_NAMES;
+          const buckets = Array.from({ length: 12 }, () => ({ sum: 0, count: 0 }));
+          days.forEach((d) => {
+            const e = state.entries[d];
+            if (e && typeof e.sleep === 'number') {
+              const m = parseInt(d.split('-')[1], 10) - 1;
+              buckets[m].sum += e.sleep;
+              buckets[m].count += 1;
+            }
+          });
+          dailyData = buckets.map((b) => (b.count > 0 ? +(b.sum / b.count).toFixed(2) : null));
+          const yearlyLogged = days
+            .map((d) => state.entries[d]?.sleep)
+            .filter((v) => typeof v === 'number');
+          const yearlyAvg = yearlyLogged.length
+            ? +(yearlyLogged.reduce((a, b) => a + b, 0) / yearlyLogged.length).toFixed(2)
+            : null;
+          avgData = labels.map(() => yearlyAvg);
+          targetData = labels.map(() => target);
+        } else {
+          let slice = days;
+          if (chartRange === '30d' || chartRange === '90d') {
+            const count = chartRange === '30d' ? 30 : 90;
+            const endIdx = days.indexOf(selectedDate) !== -1
+              ? Math.max(count - 1, days.indexOf(selectedDate))
+              : count - 1;
+            const startIdx = Math.max(0, endIdx - count + 1);
+            slice = days.slice(startIdx, endIdx + 1);
+          }
+
+          labels = slice.map((d) => {
+            const [, m, day] = d.split('-');
+            return `${MONTH_NAMES[parseInt(m, 10) - 1]} ${parseInt(day, 10)}`;
+          });
+
+          dailyData = slice.map((d) => {
+            const e = state.entries[d];
+            return e && typeof e.sleep === 'number' ? e.sleep : null;
+          });
+
+          avgData = slice.map((_, idx) => {
+            let sum = 0;
+            let count = 0;
+            for (let k = Math.max(0, idx - 6); k <= idx; k++) {
+              if (dailyData[k] !== null) {
+                sum += dailyData[k];
+                count++;
+              }
+            }
+            return count > 0 ? +(sum / count).toFixed(2) : null;
+          });
+
+          targetData = slice.map(() => target);
+        }
+
+        if (sleepChart) {
+          sleepChart.destroy();
+        }
+
+        sleepChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                type: 'bar',
+                label: chartRange === 'monthly' ? 'Monthly Avg (h)' : 'Daily Sleep (h)',
+                data: dailyData,
+                backgroundColor: palette.bar,
+                borderColor: palette.barBorder,
+                borderWidth: 1,
+                borderRadius: 3,
+                maxBarThickness: chartRange === 'monthly' ? 28 : 12,
+                order: 3,
+              },
+              {
+                type: 'line',
+                label: chartRange === 'monthly' ? 'Yearly Avg (h)' : '7-Day Rolling Avg (h)',
+                data: avgData,
+                borderColor: palette.line,
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: chartRange === 'monthly' ? 3 : 0,
+                pointHoverRadius: 4,
+                tension: 0.35,
+                spanGaps: true,
+                order: 2,
+              },
+              {
+                type: 'line',
+                label: `Target (${target}h)`,
+                data: targetData,
+                borderColor: '#58a6ff',
+                borderWidth: 1.5,
+                borderDash: [5, 5],
+                pointRadius: 0,
+                pointHoverRadius: 0,
+                fill: false,
+                order: 1,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0d1117',
+                borderColor: '#30363d',
+                borderWidth: 1,
+                titleColor: '#e6edf3',
+                bodyColor: '#8b949e',
+                padding: 10,
+                cornerRadius: 8,
+                titleFont: { family: 'Inter', weight: '600', size: 12 },
+                bodyFont: { family: 'JetBrains Mono', size: 11 },
+              },
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: {
+                  color: '#8b949e',
+                  font: { family: 'JetBrains Mono', size: 10 },
+                  maxTicksLimit: chartRange === 'monthly' ? 12 : 10,
+                },
+                border: { color: '#30363d' },
+              },
+              y: {
+                beginAtZero: true,
+                suggestedMax: Math.max(10, target + 2),
+                grid: { color: 'rgba(48, 54, 61, 0.5)' },
+                ticks: {
+                  color: '#8b949e',
+                  font: { family: 'JetBrains Mono', size: 10 },
+                  callback: (v) => `${v}h`,
+                },
+                border: { display: false },
+              },
+            },
+          },
+        });
+      }
+
+      /* ---------------- TARGETS PAGE ---------------- */
+      function getStatusBadge(pct) {
+        if (pct >= 100) return { label: 'Achieved', cls: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' };
+        if (pct >= 75) return { label: 'On Track', cls: 'border-sky-500/40 bg-sky-500/15 text-sky-300' };
+        return { label: 'Behind', cls: 'border-amber-500/40 bg-amber-500/15 text-amber-300' };
+      }
+
+      function renderTargetsPage() {
+        document.getElementById('targets-year-label').textContent = selectedYear;
+
+        // Populate core inputs
+        document.getElementById('target-input-sleep').value = state.settings.sleepTarget;
+        document.getElementById('target-input-rank').value = state.settings.rankTarget;
+        document.getElementById('target-input-days').value = state.settings.daysTarget;
+        document.getElementById('target-input-streak').value = state.settings.streakTarget;
+
+        const b = getBlocks();
+        const { loggedCount, streak, avgRank, avgSleep } = getYearMetrics();
+
+        // Hide matching core target fields in the form as well
+        document.getElementById('target-field-sleep').classList.toggle('hidden', !b.statAvgSleep);
+        document.getElementById('target-field-rank').classList.toggle('hidden', !b.statAvgRank);
+        document.getElementById('target-field-days').classList.toggle('hidden', !b.statDaysLogged);
+        document.getElementById('target-field-streak').classList.toggle('hidden', !b.statStreak);
+
+        const allCoreCards = [
+          {
+            visible: b.statAvgSleep,
+            title: 'Avg Sleep / Day',
+            actual: avgSleep !== null ? `${avgSleep.toFixed(1)}h` : '—',
+            target: `${state.settings.sleepTarget}h`,
+            pct: avgSleep !== null ? Math.min(100, Math.round((avgSleep / state.settings.sleepTarget) * 100)) : 0,
+            barColor: '#58a6ff',
+          },
+          {
+            visible: b.statAvgRank,
+            title: 'Avg Daily Rank',
+            actual: avgRank !== null ? `${avgRank.toFixed(1)}` : '—',
+            target: `${state.settings.rankTarget}/10`,
+            pct: avgRank !== null ? Math.min(100, Math.round((avgRank / state.settings.rankTarget) * 100)) : 0,
+            barColor: getPalette().line,
+          },
+          {
+            visible: b.statDaysLogged,
+            title: 'Days Logged',
+            actual: `${loggedCount}`,
+            target: `${state.settings.daysTarget} days`,
+            pct: Math.min(100, Math.round((loggedCount / Math.max(1, state.settings.daysTarget)) * 100)),
+            barColor: '#26a641',
+          },
+          {
+            visible: b.statStreak,
+            title: 'Current Streak',
+            actual: `${streak}d`,
+            target: `${state.settings.streakTarget}d`,
+            pct: Math.min(100, Math.round((streak / Math.max(1, state.settings.streakTarget)) * 100)),
+            barColor: '#39d353',
+          },
+        ];
+
+        const visibleCards = allCoreCards.filter((c) => c.visible);
+        const hiddenCount = allCoreCards.length - visibleCards.length;
+        document.getElementById('targets-hidden-note').classList.toggle('hidden', hiddenCount === 0);
+
+        const grid = document.getElementById('core-targets-grid');
+        grid.className = 'grid gap-4';
+        if (visibleCards.length === 0) {
+          grid.classList.add('grid-cols-1');
+          grid.innerHTML = `<div class="rounded-xl border border-dashed border-gh-border p-5 text-center text-xs text-gh-muted">All core benchmark cards are currently hidden in Settings.</div>`;
+        } else {
+          if (visibleCards.length === 1) grid.classList.add('grid-cols-1');
+          else if (visibleCards.length === 2) grid.classList.add('grid-cols-1', 'sm:grid-cols-2');
+          else if (visibleCards.length === 3) grid.classList.add('grid-cols-1', 'sm:grid-cols-3');
+          else grid.classList.add('grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-4');
+
+          grid.innerHTML = visibleCards
+            .map((c) => {
+              const badge = getStatusBadge(c.pct);
+              return `
+                <div class="rounded-xl border border-gh-border bg-gh-card p-4">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-gh-muted">${c.title}</p>
+                    <span class="rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${badge.cls}">${badge.label}</span>
+                  </div>
+                  <div class="mt-2.5 flex items-baseline justify-between">
+                    <span class="font-mono text-2xl font-bold text-gh-text">${c.actual}</span>
+                    <span class="font-mono text-xs text-gh-subtle">of ${c.target}</span>
+                  </div>
+                  <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gh-bg border border-gh-borderMuted">
+                    <div class="h-full rounded-full transition-all duration-300" style="width:${c.pct}%;background:${c.barColor}"></div>
+                  </div>
+                  <p class="mt-1.5 text-right font-mono text-[10px] text-gh-muted">${c.pct}% complete</p>
+                </div>
+              `;
+            })
+            .join('');
+        }
+
+        renderCustomTargets();
+      }
+
+      function renderCustomTargets() {
+        const listEl = document.getElementById('custom-targets-list');
+        const countEl = document.getElementById('custom-targets-count');
+        const targets = state.customTargets || [];
+        countEl.textContent = `${targets.length} ${targets.length === 1 ? 'target' : 'targets'}`;
+
+        if (targets.length === 0) {
+          listEl.innerHTML = `<div class="col-span-full rounded-lg border border-dashed border-gh-border p-6 text-center text-xs text-gh-muted">No custom targets added yet. Use the form above to add your first yearly goal.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = targets
+          .map((t) => {
+            const pct = Math.min(100, Math.round((t.current / Math.max(1, t.goal)) * 100));
+            const badge = getStatusBadge(pct);
+            return `
+              <div class="rounded-lg border border-gh-border bg-gh-bg p-3.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-semibold text-gh-text">${escapeHTML(t.name)}</span>
+                      <span class="rounded border border-gh-borderMuted bg-gh-card px-1.5 py-0.5 text-[10px] text-gh-muted">${escapeHTML(t.category || 'Personal')}</span>
+                    </div>
+                    <p class="mt-1 font-mono text-[11px] text-gh-muted">${t.current} / ${t.goal} ${escapeHTML(t.unit || '')}</p>
+                  </div>
+                  <span class="rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${badge.cls}">${pct}%</span>
+                </div>
+                <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-gh-card">
+                  <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:${pct}%"></div>
+                </div>
+                <div class="mt-3 flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-ct-dec="${t.id}" class="rounded border border-gh-border bg-gh-card px-2 py-0.5 font-mono text-xs text-gh-text hover:bg-gh-cardHover">−</button>
+                    <button type="button" data-ct-inc="${t.id}" class="rounded border border-gh-border bg-gh-card px-2 py-0.5 font-mono text-xs text-gh-text hover:bg-gh-cardHover">+</button>
+                  </div>
+                  <button type="button" data-ct-del="${t.id}" class="text-[11px] text-rose-400 hover:underline">Delete</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        listEl.querySelectorAll('[data-ct-inc]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const t = state.customTargets.find((x) => x.id === btn.dataset.ctInc);
+            if (t) {
+              t.current = +(Number(t.current) + 1).toFixed(2);
+              saveState();
+              renderCustomTargets();
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-ct-dec]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const t = state.customTargets.find((x) => x.id === btn.dataset.ctDec);
+            if (t) {
+              t.current = Math.max(0, +(Number(t.current) - 1).toFixed(2));
+              saveState();
+              renderCustomTargets();
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-ct-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.customTargets = state.customTargets.filter((x) => x.id !== btn.dataset.ctDel);
+            saveState();
+            renderCustomTargets();
+            showToast('Custom target removed.', 'info');
+          });
+        });
+      }
+
+      /* ---------------- HEALTH LOG (PUCAI 0–85) ---------------- */
+      function getPucaiSeverity(score) {
+        if (score <= 9) return { label: 'Remission', range: '0–9: Remission', badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300', bar: '#34d399' };
+        if (score <= 34) return { label: 'Mild', range: '10–34: Mild', badge: 'border-amber-500/40 bg-amber-500/15 text-amber-300', bar: '#fbbf24' };
+        if (score <= 64) return { label: 'Moderate', range: '35–64: Moderate', badge: 'border-orange-500/40 bg-orange-500/15 text-orange-300', bar: '#fb923c' };
+        return { label: 'Severe', range: '65–85: Severe', badge: 'border-rose-500/40 bg-rose-500/15 text-rose-300', bar: '#f87171' };
+      }
+
+      function computePucaiTotal(answers) {
+        return PUCAI_QUESTIONS.reduce((sum, q) => sum + (Number(answers[q.key]) || 0), 0);
+      }
+
+      function renderPucaiQuestions() {
+        const container = document.getElementById('pucai-questions');
+        container.innerHTML = PUCAI_QUESTIONS.map((q) => {
+          const currentVal = Number(pucaiDraft[q.key]) || 0;
+          const optsHtml = q.options.map((opt) => {
+            const active = currentVal === opt.score;
+            return `
+              <button type="button" data-pucai-key="${q.key}" data-pucai-score="${opt.score}"
+                class="flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ${
+                  active
+                    ? 'border-emerald-500/60 bg-emerald-500/10 text-gh-text shadow-sm'
+                    : 'border-gh-border bg-gh-bg text-gh-muted hover:border-gh-subtle hover:text-gh-text'
+                }">
+                <span>${opt.label}</span>
+                <span class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-gh-card text-gh-subtle'}">
+                  ${opt.score === 0 ? '0' : '+' + opt.score}
+                </span>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <div>
+              <div class="mb-1.5 flex items-baseline justify-between gap-2">
+                <span class="text-xs font-medium text-gh-text">${q.title}</span>
+                ${q.note ? `<span class="text-[10px] text-gh-subtle">${q.note}</span>` : ''}
+              </div>
+              <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">${optsHtml}</div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-pucai-key]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            pucaiDraft[btn.dataset.pucaiKey] = Number(btn.dataset.pucaiScore);
+            renderPucaiQuestions();
+            updatePucaiScoreDisplay();
+          });
+        });
+      }
+
+      function updatePucaiScoreDisplay() {
+        const total = computePucaiTotal(pucaiDraft);
+        const sev = getPucaiSeverity(total);
+        document.getElementById('pucai-total-score').textContent = total;
+        const badge = document.getElementById('pucai-severity-badge');
+        badge.textContent = sev.label;
+        badge.className = `inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${sev.badge}`;
+        document.getElementById('pucai-severity-range').textContent = sev.range;
+
+        const bar = document.getElementById('pucai-score-bar');
+        bar.style.width = `${Math.min(100, (total / 85) * 100)}%`;
+        bar.style.backgroundColor = sev.bar;
+
+        document.getElementById('pucai-severe-warning').classList.toggle('hidden', total < 65);
+      }
+
+      function loadHealthDateIntoForm(iso) {
+        healthSelectedDate = iso;
+        document.getElementById('health-date-input').value = iso;
+        document.getElementById('pucai-form-date-label').textContent = formatLongDate(iso);
+
+        const existing = healthLogs[iso];
+        if (existing) {
+          pucaiDraft = Object.assign({
+            abdominalPain: 0, rectalBleeding: 0, stoolConsistency: 0,
+            stoolFrequency: 0, nocturnalStools: 0, activityLevel: 0,
+          }, existing.answers || {});
+          document.getElementById('pucai-notes').value = existing.notes || '';
+        } else {
+          pucaiDraft = {
+            abdominalPain: 0, rectalBleeding: 0, stoolConsistency: 0,
+            stoolFrequency: 0, nocturnalStools: 0, activityLevel: 0,
+          };
+          document.getElementById('pucai-notes').value = '';
+        }
+        renderPucaiQuestions();
+        updatePucaiScoreDisplay();
+      }
+
+      function renderHealthChart() {
+        const entries = Object.entries(healthLogs).sort(([a], [b]) => a.localeCompare(b));
+        const emptyEl = document.getElementById('pucai-chart-empty');
+        emptyEl.classList.toggle('hidden', entries.length > 0);
+        emptyEl.classList.toggle('flex', entries.length === 0);
+
+        const labels = entries.map(([d]) => {
+          const [, m, day] = d.split('-');
+          return `${MONTH_NAMES[parseInt(m, 10) - 1]} ${parseInt(day, 10)}`;
+        });
+        const scores = entries.map(([, v]) => v.total);
+
+        if (pucaiChart) pucaiChart.destroy();
+        const ctx = document.getElementById('pucai-chart');
+
+        pucaiChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels.length ? labels : [''],
+            datasets: [
+              {
+                label: 'PUCAI Score',
+                data: scores,
+                borderColor: '#e6edf3',
+                backgroundColor: 'rgba(56, 139, 253, 0.15)',
+                borderWidth: 2,
+                pointRadius: 4,
+                pointBackgroundColor: scores.map((s) => getPucaiSeverity(s).bar),
+                tension: 0.25,
+                fill: true,
+              },
+              {
+                label: 'Mild (10)',
+                data: labels.map(() => 10),
+                borderColor: 'rgba(251, 191, 36, 0.6)',
+                borderWidth: 1,
+                borderDash: [4, 4],
+                pointRadius: 0,
+                fill: false,
+              },
+              {
+                label: 'Moderate (35)',
+                data: labels.map(() => 35),
+                borderColor: 'rgba(251, 146, 60, 0.65)',
+                borderWidth: 1,
+                borderDash: [4, 4],
+                pointRadius: 0,
+                fill: false,
+              },
+              {
+                label: 'Severe (65)',
+                data: labels.map(() => 65),
+                borderColor: 'rgba(248, 113, 113, 0.7)',
+                borderWidth: 1,
+                borderDash: [4, 4],
+                pointRadius: 0,
+                fill: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0d1117',
+                borderColor: '#30363d',
+                borderWidth: 1,
+                titleColor: '#e6edf3',
+                bodyColor: '#8b949e',
+                padding: 8,
+                cornerRadius: 8,
+              },
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 },
+                border: { color: '#30363d' },
+              },
+              y: {
+                min: 0,
+                max: 85,
+                grid: { color: 'rgba(48, 54, 61, 0.45)' },
+                ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 }, stepSize: 15 },
+                border: { display: false },
+              },
+            },
+          },
+        });
+      }
+
+      function renderHealthHistory() {
+        const rows = Object.entries(healthLogs).sort(([a], [b]) => b.localeCompare(a));
+        document.getElementById('health-history-count').textContent = `${rows.length} ${rows.length === 1 ? 'log' : 'logs'}`;
+        document.getElementById('health-history-empty').classList.toggle('hidden', rows.length > 0);
+        const tbody = document.getElementById('health-history-tbody');
+
+        tbody.innerHTML = rows.map(([date, log]) => {
+          const sev = getPucaiSeverity(log.total);
+          const a = log.answers || {};
+          const summary = `Pain:${a.abdominalPain ?? 0} · Bleed:${a.rectalBleeding ?? 0} · Consist:${a.stoolConsistency ?? 0} · Freq:${a.stoolFrequency ?? 0} · Noct:${a.nocturnalStools ?? 0} · Act:${a.activityLevel ?? 0}`;
+          return `
+            <tr class="transition hover:bg-gh-cardHover/60">
+              <td class="whitespace-nowrap py-2.5 pr-3 font-mono text-gh-text">${date}</td>
+              <td class="whitespace-nowrap py-2.5 px-3 font-mono font-bold text-gh-text">${log.total}</td>
+              <td class="whitespace-nowrap py-2.5 px-3">
+                <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium ${sev.badge}">${sev.label}</span>
+              </td>
+              <td class="py-2.5 px-3 text-[11px] text-gh-muted">
+                <div>${summary}</div>
+                ${log.notes ? `<div class="mt-0.5 italic text-gh-subtle">${escapeHTML(log.notes)}</div>` : ''}
+              </td>
+              <td class="whitespace-nowrap py-2.5 pl-3 text-right">
+                <button type="button" data-h-edit="${date}" class="mr-1 rounded border border-gh-border bg-gh-bg px-2 py-1 text-[10px] font-medium text-gh-text hover:bg-gh-cardHover">Edit</button>
+                <button type="button" data-h-del="${date}" class="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-400 hover:bg-rose-500/20">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-h-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            loadHealthDateIntoForm(btn.dataset.hEdit);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        tbody.querySelectorAll('[data-h-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const d = btn.dataset.hDel;
+            openConfirm('Delete Health Log', `Remove your PUCAI entry for ${d}?`, () => {
+              delete healthLogs[d];
+              saveHealthLogs();
+              renderHealthPage();
+              showToast('Health log deleted.', 'info');
+            });
+          });
+        });
+      }
+
+      function renderHealthPage() {
+        loadHealthDateIntoForm(healthSelectedDate);
+        renderHealthChart();
+        renderHealthHistory();
+        renderStoolPage();
+      }
+
+      /* ---------------- STOOL / BRISTOL TRACKER ---------------- */
+      function getBristolInfo(type) {
+        return BRISTOL_TYPES.find((b) => b.type === Number(type)) || BRISTOL_TYPES[3];
+      }
+
+      function renderBristolSelector() {
+        const container = document.getElementById('bristol-selector');
+        container.innerHTML = BRISTOL_TYPES.map((item) => {
+          const active = stoolBristolDraft === item.type;
+          return `
+            <button type="button" data-bristol-type="${item.type}"
+              class="flex flex-col rounded-lg border px-3 py-2 text-left transition ${
+                active
+                  ? 'border-emerald-500/60 bg-emerald-500/10 text-gh-text'
+                  : 'border-gh-border bg-gh-card text-gh-muted hover:border-gh-subtle hover:text-gh-text'
+              }">
+              <span class="font-mono text-xs font-semibold">${item.label}</span>
+              <span class="text-[10px] leading-snug ${active ? 'text-gh-text/90' : 'text-gh-subtle'}">${item.desc}</span>
+            </button>
+          `;
+        }).join('');
+
+        const info = getBristolInfo(stoolBristolDraft);
+        document.getElementById('stool-bristol-label').textContent = `${info.label} — ${info.desc}`;
+
+        container.querySelectorAll('[data-bristol-type]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            stoolBristolDraft = Number(btn.dataset.bristolType);
+            renderBristolSelector();
+          });
+        });
+      }
+
+      function loadStoolDateIntoForm(iso) {
+        stoolSelectedDate = iso;
+        document.getElementById('stool-date-input').value = iso;
+        document.getElementById('stool-form-date-label').textContent = formatLongDate(iso);
+        const existing = stoolLogs[iso];
+        if (existing) {
+          document.getElementById('stool-count').value = existing.count ?? 1;
+          document.getElementById('stool-blood').value = existing.blood || 'none';
+          stoolBristolDraft = Number(existing.bristol) || 4;
+          document.getElementById('stool-notes').value = existing.notes || '';
+        } else {
+          document.getElementById('stool-count').value = 1;
+          document.getElementById('stool-blood').value = 'none';
+          stoolBristolDraft = 4;
+          document.getElementById('stool-notes').value = '';
+        }
+        renderBristolSelector();
+      }
+
+      function renderStoolChart() {
+        const entries = Object.entries(stoolLogs).sort(([a], [b]) => a.localeCompare(b));
+        const emptyEl = document.getElementById('stool-chart-empty');
+        emptyEl.classList.toggle('hidden', entries.length > 0);
+        emptyEl.classList.toggle('flex', entries.length === 0);
+
+        const labels = entries.map(([d]) => {
+          const [, m, day] = d.split('-');
+          return `${MONTH_NAMES[parseInt(m, 10) - 1]} ${parseInt(day, 10)}`;
+        });
+        const counts = entries.map(([, v]) => Number(v.count) || 0);
+        const bristolVals = entries.map(([, v]) => Number(v.bristol) || 4);
+
+        if (stoolChart) stoolChart.destroy();
+        const ctx = document.getElementById('stool-chart');
+        stoolChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: labels.length ? labels : [''],
+            datasets: [
+              {
+                type: 'bar',
+                label: 'Stool Count',
+                data: counts,
+                backgroundColor: 'rgba(88, 166, 255, 0.45)',
+                borderColor: '#58a6ff',
+                borderWidth: 1,
+                borderRadius: 3,
+                yAxisID: 'y',
+              },
+              {
+                type: 'line',
+                label: 'Bristol Type (1–7)',
+                data: bristolVals,
+                borderColor: '#39d353',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: 3.5,
+                tension: 0.25,
+                yAxisID: 'y1',
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0d1117',
+                borderColor: '#30363d',
+                borderWidth: 1,
+                titleColor: '#e6edf3',
+                bodyColor: '#8b949e',
+              },
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 } } },
+              y: {
+                beginAtZero: true,
+                position: 'left',
+                grid: { color: 'rgba(48, 54, 61, 0.45)' },
+                ticks: { color: '#58a6ff', font: { family: 'JetBrains Mono', size: 10 }, stepSize: 1 },
+              },
+              y1: {
+                min: 1,
+                max: 7,
+                position: 'right',
+                grid: { drawOnChartArea: false },
+                ticks: { color: '#39d353', font: { family: 'JetBrains Mono', size: 10 }, stepSize: 1 },
+              },
+            },
+          },
+        });
+      }
+
+      function renderStoolHistory() {
+        const rows = Object.entries(stoolLogs).sort(([a], [b]) => b.localeCompare(a));
+        document.getElementById('stool-history-count').textContent = `${rows.length} ${rows.length === 1 ? 'log' : 'logs'}`;
+        document.getElementById('stool-history-empty').classList.toggle('hidden', rows.length > 0);
+        const tbody = document.getElementById('stool-history-tbody');
+
+        const bloodBadge = (blood) => {
+          if (blood === 'large') return 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+          if (blood === 'moderate') return 'border-orange-500/40 bg-orange-500/15 text-orange-300';
+          if (blood === 'trace') return 'border-amber-500/40 bg-amber-500/15 text-amber-300';
+          return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+        };
+
+        tbody.innerHTML = rows.map(([date, log]) => `
+          <tr class="transition hover:bg-gh-cardHover/60">
+            <td class="whitespace-nowrap py-2.5 pr-3 font-mono text-gh-text">${escapeHTML(formatStoolTimestamp(date))}</td>
+            <td class="whitespace-nowrap py-2.5 px-3 font-mono font-bold text-gh-text">${log.count}</td>
+            <td class="whitespace-nowrap py-2.5 px-3 font-mono text-emerald-300">Type ${log.bristol}</td>
+            <td class="whitespace-nowrap py-2.5 px-3">
+              <span class="rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize ${bloodBadge(log.blood)}">${escapeHTML(log.blood || 'none')}</span>
+            </td>
+            <td class="py-2.5 px-3 text-[11px] text-gh-muted">${log.notes ? escapeHTML(log.notes) : '—'}</td>
+            <td class="whitespace-nowrap py-2.5 pl-3 text-right">
+              <button type="button" data-s-edit="${date}" class="mr-1 rounded border border-gh-border bg-gh-bg px-2 py-1 text-[10px] font-medium text-gh-text hover:bg-gh-cardHover">Edit</button>
+              <button type="button" data-s-del="${date}" class="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-400 hover:bg-rose-500/20">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('[data-s-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => loadStoolDateIntoForm(btn.dataset.sEdit));
+        });
+        tbody.querySelectorAll('[data-s-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const d = btn.dataset.sDel;
+            openConfirm('Delete Stool Log', `Remove your stool tracker entry for ${d}?`, () => {
+              delete stoolLogs[d];
+              saveStoolLogs();
+              renderStoolPage();
+              showToast('Stool log deleted.', 'info');
+            });
+          });
+        });
+      }
+
+      function renderStoolPage() {
+        loadStoolDateIntoForm(stoolSelectedDate);
+        renderStoolChart();
+        renderStoolHistory();
+      }
+
+      /* ---------------- DEDICATED JOURNAL PAGE ---------------- */
+      function renderJournalPage() {
+        document.getElementById('journal-year-label').textContent = selectedYear;
+        const query = document.getElementById('journal-page-search').value.trim().toLowerCase();
+        const rankFilter = document.getElementById('journal-page-rank').value;
+        const scope = document.getElementById('journal-page-scope').value;
+
+        const list = Object.entries(state.entries)
+          .filter(([date, entry]) => {
+            if (scope === 'selected' && !date.startsWith(`${selectedYear}-`)) return false;
+            if (rankFilter !== 'all') {
+              const [min, max] = rankFilter.split('-').map(Number);
+              if (!entry.rank || entry.rank < min || entry.rank > max) return false;
+            }
+            if (query) {
+              const hay = `${date} ${(entry.journal || '')} ${(entry.tags || []).join(' ')}`.toLowerCase();
+              if (!hay.includes(query)) return false;
+            }
+            return true;
+          })
+          .sort(([a], [b]) => b.localeCompare(a));
+
+        document.getElementById('journal-page-count').textContent = `${list.length} ${list.length === 1 ? 'entry' : 'entries'}`;
+        const container = document.getElementById('journal-page-list');
+
+        if (list.length === 0) {
+          container.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-gh-border p-8 text-center text-xs text-gh-muted">No journal entries match your filters.</div>`;
+          return;
+        }
+
+        const palette = getPalette();
+        container.innerHTML = list.map(([date, entry]) => {
+          const r = entry.rank || 0;
+          const color = getRankColor(r, palette);
+          const tags = (entry.tags || [])
+            .map((t) => `<span class="rounded border border-gh-borderMuted bg-gh-bg px-1.5 py-0.5 text-[10px] text-gh-muted">${escapeHTML(t)}</span>`)
+            .join('');
+          return `
+            <article class="flex flex-col justify-between rounded-xl border border-gh-border bg-gh-card p-4 transition hover:border-gh-subtle">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-xs font-semibold text-gh-text">${formatLongDate(date)}</span>
+                  <span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold" style="background:${color};color:${r >= 7 ? '#0d1117' : '#e6edf3'}">${r}/10</span>
+                </div>
+                <p class="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-gh-muted">${entry.journal ? escapeHTML(entry.journal) : '<span class="italic text-gh-subtle">No written reflection.</span>'}</p>
+              </div>
+              <div class="mt-3.5 flex items-center justify-between gap-2 border-t border-gh-borderMuted pt-2.5">
+                <div class="flex flex-wrap gap-1">${tags}</div>
+                <button type="button" data-journal-edit="${date}" class="shrink-0 rounded border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] font-medium text-gh-text hover:bg-gh-cardHover">Edit</button>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-journal-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => selectDate(btn.dataset.journalEdit));
+        });
+      }
+
+      function escapeHTML(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function openDrawer() {
+        renderDrawer();
+        document.getElementById('entries-drawer-backdrop').classList.remove('hidden');
+      }
+
+      function closeDrawer() {
+        document.getElementById('entries-drawer-backdrop').classList.add('hidden');
+      }
+
+      function renderDrawer() {
+        const query = document.getElementById('drawer-search').value.trim().toLowerCase();
+        const rankFilter = document.getElementById('drawer-rank-filter').value;
+        const yearScope = document.getElementById('drawer-year-filter').value;
+        const palette = getPalette();
+
+        const rows = Object.entries(state.entries)
+          .filter(([date, entry]) => {
+            if (yearScope === 'selected' && !date.startsWith(`${selectedYear}-`)) return false;
+            if (rankFilter !== 'all') {
+              const [min, max] = rankFilter.split('-').map(Number);
+              if (!entry.rank || entry.rank < min || entry.rank > max) return false;
+            }
+            if (query) {
+              const hay = `${date} ${(entry.journal || '')} ${(entry.tags || []).join(' ')}`.toLowerCase();
+              if (!hay.includes(query)) return false;
+            }
+            return true;
+          })
+          .sort(([a], [b]) => b.localeCompare(a));
+
+        document.getElementById('drawer-count').textContent = `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`;
+        const listEl = document.getElementById('drawer-list');
+
+        if (rows.length === 0) {
+          listEl.innerHTML = `<div class="rounded-lg border border-dashed border-gh-border p-6 text-center text-xs text-gh-muted">No matching entries found.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = rows.map(([date, entry]) => {
+          const r = entry.rank || 0;
+          const color = getRankColor(r, palette);
+          const sleepTxt = typeof entry.sleep === 'number' ? `${entry.sleep}h` : '—';
+          return `
+            <button type="button" data-drawer-date="${date}" class="w-full rounded-lg border border-gh-border bg-gh-bg p-3 text-left transition hover:border-gh-subtle hover:bg-gh-cardHover">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-semibold text-gh-text">${date}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono text-[10px] text-gh-muted">${sleepTxt}</span>
+                  <span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold" style="background:${color};color:${r >= 7 ? '#0d1117' : '#e6edf3'}">${r}/10</span>
+                </div>
+              </div>
+              <p class="mt-1.5 line-clamp-2 text-xs text-gh-muted">${entry.journal ? escapeHTML(entry.journal) : '<span class="italic text-gh-subtle">No journal note</span>'}</p>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-drawer-date]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectDate(btn.dataset.drawerDate);
+            closeDrawer();
+          });
+        });
+      }
+
+      function renderSettingsPage() {
+        const blocks = getBlocks();
+        const renderGroup = (containerId, items) => {
+          const container = document.getElementById(containerId);
+          container.innerHTML = items.map((item) => {
+            const enabled = Boolean(blocks[item.key]);
+            return `
+              <label class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-gh-border bg-gh-bg px-3 py-2.5 transition hover:border-gh-subtle">
+                <div>
+                  <div class="text-xs font-medium text-gh-text">${item.label}</div>
+                  <div class="text-[10px] text-gh-subtle">${item.desc}</div>
+                </div>
+                <input type="checkbox" data-block-key="${item.key}" ${enabled ? 'checked' : ''}
+                  class="h-4 w-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+            `;
+          }).join('');
+
+          container.querySelectorAll('[data-block-key]').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              state.settings.blocks[e.target.dataset.blockKey] = e.target.checked;
+              saveState();
+              applyVisibility();
+              if (activeView === 'targets') renderTargetsPage();
+            });
+          });
+        };
+
+        renderGroup('visibility-group-stats', BLOCK_TOGGLE_GROUPS.stats);
+        renderGroup('visibility-group-blocks', BLOCK_TOGGLE_GROUPS.blocks);
+        renderGroup('visibility-group-tabs', BLOCK_TOGGLE_GROUPS.tabs);
+
+        // Palette highlights
+        document.querySelectorAll('.settings-palette-btn').forEach((btn) => {
+          const active = btn.dataset.settingsPalette === state.settings.palette;
+          btn.classList.toggle('border-emerald-500', active);
+          btn.classList.toggle('ring-1', active);
+          btn.classList.toggle('ring-emerald-500/40', active);
+        });
+
+        document.getElementById('settings-week-start').value = state.settings.weekStart || 'sun';
+        document.getElementById('settings-default-year').value = String(state.settings.defaultYear || 2027);
+
+        const demoCount = getDemoEntryCount();
+        const badge = document.getElementById('settings-demo-count-badge');
+        badge.textContent = `${demoCount} demo ${demoCount === 1 ? 'entry' : 'entries'}`;
+        document.getElementById('btn-settings-remove-demo').disabled = demoCount === 0;
+
+        // GitHub Backup UI
+        document.getElementById('gh-token-input').value = ghConfig.token || '';
+        document.getElementById('gh-gist-id-input').value = ghConfig.gistId || '';
+        document.getElementById('gh-auto-backup-toggle').checked = Boolean(ghConfig.autoBackup);
+        if (ghConfig.lastBackup) {
+          updateGitHubStatusUI(`Backed up: ${ghConfig.lastBackup}`, 'ok');
+        } else if (ghConfig.token) {
+          updateGitHubStatusUI('Ready to back up', 'muted');
+        } else {
+          updateGitHubStatusUI('Not connected', 'muted');
+        }
+      }
+
+      /* ---------------- DEMO DATA & PORTABILITY ---------------- */
+      function loadDemoData() {
+        const snippets = [
+          'Great morning workout and deep focus block before noon.',
+          'Solid day overall. Took a long walk outside and read two chapters.',
+          'Felt a bit sluggish after lunch, but rallied to finish the project.',
+          'Recharged with friends over dinner. Grateful for the weekend.',
+          'One of those rare flow-state days where everything clicked.',
+          'Kept it low-key, prioritized rest and early bedtime.',
+          'Tough morning, lots of meetings, glad to decompress tonight.',
+        ];
+        const days = getDaysInYear(selectedYear);
+        let added = 0;
+
+        days.forEach((iso, idx) => {
+          // Do not overwrite real user entries
+          if (state.entries[iso] && !state.entries[iso].isDemo) return;
+          // Leave ~8% unlogged for realistic texture
+          if ((idx * 13) % 19 === 0) return;
+
+          const wave = Math.sin((idx / 365) * Math.PI * 2) * 0.5;
+          const rankRand = Math.random();
+          let rank = 6;
+          if (rankRand > 0.85) rank = 10;
+          else if (rankRand > 0.72) rank = 9;
+          else if (rankRand > 0.56) rank = 8;
+          else if (rankRand > 0.40) rank = 7;
+          else if (rankRand > 0.27) rank = 6;
+          else if (rankRand > 0.16) rank = 5;
+          else if (rankRand > 0.09) rank = 4;
+          else if (rankRand > 0.05) rank = 3;
+          else if (rankRand > 0.02) rank = 2;
+          else rank = 1;
+
+          const sleepBase = 7.1 + wave + (Math.random() * 2.2 - 0.9);
+          const sleep = Math.round(Math.max(4.5, Math.min(10.5, sleepBase)) * 4) / 4;
+
+          const shuffled = [...AVAILABLE_TAGS].sort(() => 0.5 - Math.random());
+          const pickedTags = Math.random() > 0.45 ? [shuffled[0], shuffled[1]] : [shuffled[0]];
+
+          state.entries[iso] = {
+            rank,
+            sleep,
+            tags: pickedTags,
+            journal: snippets[Math.floor(Math.random() * snippets.length)],
+            isDemo: true,
+            updatedAt: Date.now(),
+          };
+          added++;
+        });
+
+        saveState();
+        refreshAll();
+        showToast(`Loaded ${added} demo entries for ${selectedYear}!`);
+      }
+
+      function removeDemoData() {
+        const count = getDemoEntryCount();
+        if (count === 0) {
+          showToast('No demo entries to remove.', 'info');
+          return;
+        }
+        openConfirm(
+          'Remove Demo Data',
+          `Delete ${count} demo ${count === 1 ? 'entry' : 'entries'} flagged with isDemo: true? Your personal entries will be preserved.`,
+          () => {
+            Object.keys(state.entries).forEach((iso) => {
+              if (state.entries[iso] && state.entries[iso].isDemo === true) {
+                delete state.entries[iso];
+              }
+            });
+            saveState();
+            refreshAll();
+            showToast(`Removed ${count} demo entries. Real entries preserved.`, 'info');
+          }
+        );
+      }
+
+      function exportMainJSON() {
+        const payload = {
+          type: 'yearcommit-main',
+          entries: state.entries,
+          settings: state.settings,
+          customTargets: state.customTargets,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `yearcommit-main-backup-${selectedYear}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Main (non-health) JSON exported.');
+      }
+
+      function importMainJSON(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || typeof parsed !== 'object' || !parsed.entries) {
+              throw new Error('Invalid main backup format');
+            }
+            state.entries = { ...state.entries, ...parsed.entries };
+            if (parsed.settings) {
+              state.settings = { ...state.settings, ...parsed.settings };
+              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsed.settings.blocks || {});
+            }
+            if (Array.isArray(parsed.customTargets)) state.customTargets = parsed.customTargets;
+            saveState();
+            refreshAll();
+            showToast('Imported main (non-health) backup!');
+          } catch (err) {
+            showToast('Invalid main JSON backup file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function exportHealthJSON() {
+        const payload = {
+          type: 'yearcommit-health',
+          healthLogs,
+          stoolLogs,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `yearcommit-health-backup-${selectedYear}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Health data JSON exported.');
+      }
+
+      function importHealthJSON(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || typeof parsed !== 'object' || (!parsed.healthLogs && !parsed.stoolLogs)) {
+              throw new Error('Invalid health backup format');
+            }
+            if (parsed.healthLogs && typeof parsed.healthLogs === 'object') {
+              healthLogs = { ...healthLogs, ...parsed.healthLogs };
+              saveHealthLogs();
+            }
+            if (parsed.stoolLogs && typeof parsed.stoolLogs === 'object') {
+              stoolLogs = { ...stoolLogs, ...parsed.stoolLogs };
+              saveStoolLogs();
+            }
+            refreshAll();
+            showToast('Imported health data backup!');
+          } catch (err) {
+            showToast('Invalid health JSON backup file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function refreshAll() {
+        applyTheme();
+        applyVisibility();
+        document.getElementById('year-select').value = String(selectedYear);
+        document.getElementById('sleep-target-input').value = state.settings.sleepTarget;
+        loadEntryIntoEditor(selectedDate);
+        renderHeatmap();
+        renderStats();
+        renderSleepChart();
+        if (activeView === 'journal') renderJournalPage();
+        if (activeView === 'targets') renderTargetsPage();
+        if (activeView === 'health') renderHealthPage();
+        if (activeView === 'settings') renderSettingsPage();
+      }
+
+      /* ---------------- EVENT LISTENERS ---------------- */
+      function bindEvents() {
+        // Navigation Tabs
+        document.querySelectorAll('[data-view-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => switchView(btn.dataset.viewTab));
+        });
+        document.getElementById('year-select').addEventListener('change', (e) => {
+          selectedYear = parseInt(e.target.value, 10) || 2027;
+          selectedDate = todayISO.startsWith(String(selectedYear)) ? todayISO : `${selectedYear}-01-01`;
+          refreshAll();
+        });
+        document.getElementById('btn-nav-today').addEventListener('click', () => selectDate(todayISO));
+        document.getElementById('btn-editor-today').addEventListener('click', () => selectDate(todayISO));
+        document.getElementById('btn-prev-day').addEventListener('click', () => selectDate(addDays(selectedDate, -1)));
+        document.getElementById('btn-next-day').addEventListener('click', () => selectDate(addDays(selectedDate, 1)));
+        document.getElementById('btn-journal-back').addEventListener('click', () => switchView('dashboard'));
+        document.getElementById('journal-page-search').addEventListener('input', renderJournalPage);
+        document.getElementById('journal-page-rank').addEventListener('change', renderJournalPage);
+        document.getElementById('journal-page-scope').addEventListener('change', renderJournalPage);
+        document.getElementById('btn-targets-back').addEventListener('click', () => switchView('dashboard'));
+        document.getElementById('btn-targets-open-settings').addEventListener('click', () => switchView('settings'));
+
+        // Reset visibility button
+        document.getElementById('btn-reset-visibility').addEventListener('click', () => {
+          state.settings.blocks = { ...DEFAULT_BLOCKS };
+          saveState();
+          applyVisibility();
+          renderSettingsPage();
+          showToast('All blocks & tabs reset to visible.', 'info');
+        });
+
+        // Health Log (PUCAI) controls
+        document.getElementById('health-date-input').addEventListener('change', (e) => {
+          if (e.target.value) loadHealthDateIntoForm(e.target.value);
+        });
+        document.getElementById('btn-health-prev').addEventListener('click', () => loadHealthDateIntoForm(addDays(healthSelectedDate, -1)));
+        document.getElementById('btn-health-next').addEventListener('click', () => loadHealthDateIntoForm(addDays(healthSelectedDate, 1)));
+        document.getElementById('btn-health-reset-form').addEventListener('click', () => {
+          pucaiDraft = {
+            abdominalPain: 0, rectalBleeding: 0, stoolConsistency: 0,
+            stoolFrequency: 0, nocturnalStools: 0, activityLevel: 0,
+          };
+          document.getElementById('pucai-notes').value = '';
+          renderPucaiQuestions();
+          updatePucaiScoreDisplay();
+        });
+        document.getElementById('pucai-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const total = computePucaiTotal(pucaiDraft);
+          healthLogs[healthSelectedDate] = {
+            answers: { ...pucaiDraft },
+            total,
+            notes: document.getElementById('pucai-notes').value.trim(),
+            updatedAt: Date.now(),
+          };
+          saveHealthLogs();
+          renderHealthChart();
+          renderHealthHistory();
+          showToast(`Saved Health Log (${total}/85) for ${healthSelectedDate}`);
+        });
+
+        // Clear Health Logs Only
+        document.getElementById('btn-clear-health-logs').addEventListener('click', () => {
+          const count = Object.keys(healthLogs).length + Object.keys(stoolLogs).length;
+          if (count === 0) {
+            showToast('No health or stool logs to clear.', 'info');
+            return;
+          }
+          openConfirm('Clear Health Logs', `Permanently delete all ${Object.keys(healthLogs).length} PUCAI logs and ${Object.keys(stoolLogs).length} stool logs? Your main journal entries will remain untouched.`, () => {
+            healthLogs = {};
+            stoolLogs = {};
+            saveHealthLogs();
+            saveStoolLogs();
+            if (activeView === 'health') renderHealthPage();
+            showToast('All health and stool logs cleared.', 'info');
+          });
+        });
+
+        // Stool / Bristol tracker controls
+        document.getElementById('stool-date-input').addEventListener('change', (e) => {
+          loadStoolDateIntoForm(e.target.value || toDateTimeLocal(new Date()));
+        });
+        document.getElementById('btn-stool-prev').addEventListener('click', () => {
+          const [datePart, timePart] = (stoolSelectedDate || toDateTimeLocal(new Date())).split('T');
+          loadStoolDateIntoForm(`${addDays(datePart, -1)}T${(timePart || '12:00').slice(0, 5)}`);
+        });
+        document.getElementById('btn-stool-next').addEventListener('click', () => {
+          const [datePart, timePart] = (stoolSelectedDate || toDateTimeLocal(new Date())).split('T');
+          loadStoolDateIntoForm(`${addDays(datePart, 1)}T${(timePart || '12:00').slice(0, 5)}`);
+        });
+        document.getElementById('btn-stool-now').addEventListener('click', () => {
+          loadStoolDateIntoForm(toDateTimeLocal(new Date()));
+        });
+        document.getElementById('stool-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const key = (document.getElementById('stool-date-input').value || toDateTimeLocal(new Date())).slice(0, 16);
+          const count = Math.max(0, parseInt(document.getElementById('stool-count').value, 10) || 0);
+          const blood = document.getElementById('stool-blood').value;
+          const notes = document.getElementById('stool-notes').value.trim();
+          stoolLogs[key] = {
+            count,
+            blood,
+            bristol: stoolBristolDraft,
+            notes,
+            timestamp: key,
+            updatedAt: Date.now(),
+          };
+          saveStoolLogs();
+          renderStoolChart();
+          renderStoolHistory();
+          showToast(`Saved stool log (${count}x, Type ${stoolBristolDraft}) for ${formatStoolTimestamp(key)}`);
+        });
+
+        // Journal char count
+        document.getElementById('journal-text').addEventListener('input', updateJournalCount);
+
+        // Save Entry (editing a demo entry promotes it to a real user entry by removing isDemo)
+        const num = document.getElementById('sleep-number');
+        const slider = document.getElementById('sleep-slider');
+        slider.addEventListener('input', () => { num.value = slider.value; });
+        num.addEventListener('input', () => { slider.value = num.value; });
+        document.querySelectorAll('.sleep-preset').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.sleepPreset;
+            num.value = val;
+            slider.value = val;
+          });
+        });
+
+        document.getElementById('entry-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const sleepVal = parseFloat(num.value);
+          const journalVal = document.getElementById('journal-text').value.trim();
+
+          if (draftRank === 0 && !journalVal && Number.isNaN(sleepVal)) {
+            showToast('Please select a rank (1–10) or enter a note.', 'info');
+            return;
+          }
+
+          state.entries[selectedDate] = {
+            rank: draftRank || 5,
+            sleep: Number.isNaN(sleepVal) ? null : Math.max(0, Math.min(16, sleepVal)),
+            tags: Array.from(draftTags),
+            journal: journalVal,
+            isDemo: false,
+            updatedAt: Date.now(),
+          };
+          saveState();
+          refreshAll();
+          showToast(`Saved commit for ${selectedDate}`);
+        });
+
+        // Delete Entry
+        document.getElementById('btn-delete-entry').addEventListener('click', () => {
+          openConfirm('Delete Entry', `Remove your rank, sleep log, and journal entry for ${selectedDate}?`, () => {
+            delete state.entries[selectedDate];
+            saveState();
+            refreshAll();
+            showToast('Entry deleted.', 'info');
+          });
+        });
+
+        // Week start toggle (dashboard)
+        document.getElementById('btn-week-start').addEventListener('click', () => {
+          state.settings.weekStart = state.settings.weekStart === 'sun' ? 'mon' : 'sun';
+          saveState();
+          renderHeatmap();
+          if (activeView === 'settings') renderSettingsPage();
+        });
+
+        // Sleep target on Dashboard chart header (synced with Targets page)
+        document.getElementById('sleep-target-input').addEventListener('change', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!Number.isNaN(val) && val >= 4 && val <= 12) {
+            state.settings.sleepTarget = val;
+            saveState();
+            renderSleepChart();
+            if (activeView === 'targets') renderTargetsPage();
+          }
+        });
+
+        // Chart range filters
+        document.querySelectorAll('.chart-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            chartRange = btn.dataset.range;
+            document.querySelectorAll('.chart-filter-btn').forEach((b) => {
+              b.classList.remove('bg-gh-card', 'text-gh-text', 'shadow-sm');
+              b.classList.add('text-gh-muted');
+            });
+            btn.classList.add('bg-gh-card', 'text-gh-text', 'shadow-sm');
+            btn.classList.remove('text-gh-muted');
+            renderSleepChart();
+          });
+        });
+
+        // Core Targets Form
+        document.getElementById('core-targets-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          state.settings.sleepTarget = Math.max(4, Math.min(12, parseFloat(document.getElementById('target-input-sleep').value) || 8));
+          state.settings.rankTarget = Math.max(1, Math.min(10, parseFloat(document.getElementById('target-input-rank').value) || 7.5));
+          state.settings.daysTarget = Math.max(1, Math.min(366, parseInt(document.getElementById('target-input-days').value, 10) || 300));
+          state.settings.streakTarget = Math.max(1, Math.min(366, parseInt(document.getElementById('target-input-streak').value, 10) || 30));
+          saveState();
+          document.getElementById('sleep-target-input').value = state.settings.sleepTarget;
+          renderTargetsPage();
+          renderSleepChart();
+          showToast('Core targets saved!');
+        });
+
+        // Custom Target Form
+        document.getElementById('custom-target-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('ct-name').value.trim();
+          const category = document.getElementById('ct-category').value;
+          const current = parseFloat(document.getElementById('ct-current').value) || 0;
+          const goal = Math.max(1, parseFloat(document.getElementById('ct-goal').value) || 1);
+          const unit = document.getElementById('ct-unit').value.trim();
+          if (!name) return;
+
+          state.customTargets.push({
+            id: `ct_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name,
+            category,
+            current,
+            goal,
+            unit,
+          });
+          saveState();
+          document.getElementById('custom-target-form').reset();
+          document.getElementById('ct-goal').value = 12;
+          document.getElementById('ct-current').value = 0;
+          renderCustomTargets();
+          showToast(`Added target: ${name}`);
+        });
+
+        // Settings Page controls
+        document.querySelectorAll('.settings-palette-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.settings.palette = btn.dataset.settingsPalette;
+            saveState();
+            refreshAll();
+            showToast(`Theme set to ${PALETTES[state.settings.palette].name}`, 'info');
+          });
+        });
+
+        document.getElementById('settings-week-start').addEventListener('change', (e) => {
+          state.settings.weekStart = e.target.value;
+          saveState();
+          renderHeatmap();
+          showToast('Week start updated.', 'info');
+        });
+
+        document.getElementById('settings-default-year').addEventListener('change', (e) => {
+          state.settings.defaultYear = parseInt(e.target.value, 10);
+          selectedYear = state.settings.defaultYear;
+          selectedDate = todayISO.startsWith(String(selectedYear)) ? todayISO : `${selectedYear}-01-01`;
+          saveState();
+          refreshAll();
+          showToast(`Default year set to ${selectedYear}.`, 'info');
+        });
+
+        // Demo Data & Portability
+        document.getElementById('btn-banner-demo').addEventListener('click', loadDemoData);
+        document.getElementById('btn-settings-load-demo').addEventListener('click', loadDemoData);
+        document.getElementById('btn-settings-remove-demo').addEventListener('click', removeDemoData);
+        document.getElementById('btn-export-main-json').addEventListener('click', exportMainJSON);
+        document.getElementById('input-import-main-json').addEventListener('change', (e) => {
+          if (e.target.files[0]) importMainJSON(e.target.files[0]);
+          e.target.value = '';
+        });
+        document.getElementById('btn-export-health-json').addEventListener('click', exportHealthJSON);
+        document.getElementById('input-import-health-json').addEventListener('change', (e) => {
+          if (e.target.files[0]) importHealthJSON(e.target.files[0]);
+          e.target.value = '';
+        });
+
+        // GitHub Backup controls
+        document.getElementById('btn-gh-save-config').addEventListener('click', () => {
+          ghConfig.token = document.getElementById('gh-token-input').value.trim();
+          ghConfig.gistId = document.getElementById('gh-gist-id-input').value.trim();
+          ghConfig.autoBackup = document.getElementById('gh-auto-backup-toggle').checked;
+          saveGitHubConfig();
+          updateGitHubStatusUI(ghConfig.token ? 'Token saved' : 'Not connected', ghConfig.token ? 'ok' : 'muted');
+          showToast('GitHub backup settings saved!');
+        });
+        document.getElementById('gh-auto-backup-toggle').addEventListener('change', (e) => {
+          ghConfig.autoBackup = e.target.checked;
+          ghConfig.token = document.getElementById('gh-token-input').value.trim();
+          ghConfig.gistId = document.getElementById('gh-gist-id-input').value.trim();
+          saveGitHubConfig();
+          showToast(ghConfig.autoBackup ? 'Automatic GitHub backup enabled.' : 'Automatic GitHub backup disabled.', 'info');
+        });
+        document.getElementById('btn-gh-backup-now').addEventListener('click', () => {
+          ghConfig.token = document.getElementById('gh-token-input').value.trim();
+          ghConfig.gistId = document.getElementById('gh-gist-id-input').value.trim();
+          saveGitHubConfig();
+          backupToGitHub(false);
+        });
+        document.getElementById('btn-gh-restore').addEventListener('click', () => {
+          ghConfig.token = document.getElementById('gh-token-input').value.trim();
+          ghConfig.gistId = document.getElementById('gh-gist-id-input').value.trim();
+          saveGitHubConfig();
+          restoreFromGitHub();
+        });
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+          openConfirm('Clear All Data', 'This will permanently delete all saved daily entries, journal notes, and custom targets from this browser.', () => {
+            state.entries = {};
+            state.customTargets = [];
+            saveState();
+            refreshAll();
+            showToast('All data cleared.', 'info');
+          });
+        });
+
+        // Drawer
+        document.getElementById('btn-open-drawer').addEventListener('click', openDrawer);
+        document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+        document.getElementById('entries-drawer-backdrop').addEventListener('click', (e) => {
+          if (e.target.id === 'entries-drawer-backdrop') closeDrawer();
+        });
+        document.getElementById('drawer-search').addEventListener('input', renderDrawer);
+        document.getElementById('drawer-rank-filter').addEventListener('change', renderDrawer);
+        document.getElementById('drawer-year-filter').addEventListener('change', renderDrawer);
+
+        // Confirm Modal
+        document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+          if (confirmCallback) confirmCallback();
+          closeConfirm();
+        });
+      }
+
+      /* ---------------- INIT ---------------- */
+      loadState();
+      bindEvents();
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>
