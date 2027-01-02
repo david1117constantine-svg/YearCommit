@@ -1916,9 +1916,228 @@
         }, 1800);
       }
 
-      function openPreBackupPrompt() {
+      function buildBackupPayloads() {
+        const mainPayload = {
+          type: 'yearcommit-main',
+          entries: state.entries,
+          journalEntries: state.journalEntries,
+          customTags: state.customTags,
+          settings: state.settings,
+          customTargets: state.customTargets,
+          exportedAt: new Date().toISOString(),
+        };
+        const healthPayload = {
+          type: 'yearcommit-health',
+          healthLogs,
+          stoolLogs,
+          exportedAt: new Date().toISOString(),
+        };
+        return { mainPayload, healthPayload };
+      }
+
+      async function backupToGitHub(isAuto = false, forceOverwrite = false) {
+        if (!ghConfig.token) {
+          if (!isAuto) showToast('Enter a GitHub Personal Access Token first.', 'error');
+          updateGitHubStatusUI('Not connected', 'muted');
+          return false;
+        }
+
+        const headers = {
+          Authorization: `token ${ghConfig.token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        };
+
+        try {
+          updateGitHubStatusUI(isAuto ? 'Auto-backing up…' : 'Backing up…', 'busy');
+
+          if (ghConfig.gistId && !forceOverwrite) {
+            const checkRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
+              headers: {
+                Authorization: `token ${ghConfig.token}`,
+                Accept: 'application/vnd.github+json',
+              },
+            });
+            if (checkRes.ok) {
+              const remoteData = await checkRes.json();
+              const remoteUpdated = Date.parse(remoteData.updated_at || '') || 0;
+              const lastSync = Date.parse(ghConfig.lastSyncRemoteUpdatedAt || '') || 0;
+              if (remoteUpdated && lastSync && remoteUpdated > lastSync + 1000) {
+                pendingRemoteGist = remoteData;
+                setConflictBanner(true, remoteData.updated_at);
+                updateGitHubStatusUI('Conflict detected — sync paused', 'warn');
+                if (!isAuto) showToast('Remote Gist is newer. Resolve conflict in Settings.', 'info');
+                return false;
+              }
+            }
+          }
+
+          const { mainPayload, healthPayload } = buildBackupPayloads();
+          const body = JSON.stringify({
+            description: 'YearCommit Private Backup',
+            public: false,
+            files: {
+              'yearcommit-main-backup.json': { content: JSON.stringify(mainPayload, null, 2) },
+              'yearcommit-health-backup.json': { content: JSON.stringify(healthPayload, null, 2) },
+            },
+          });
+
+          const url = ghConfig.gistId
+            ? `https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`
+            : 'https://api.github.com/gists';
+          const method = ghConfig.gistId ? 'PATCH' : 'POST';
+
+          const res = await fetch(url, { method, headers, body });
+          if (!res.ok) {
+            const errText = await res.text().catch(() => '');
+            throw new Error(`GitHub API ${res.status}${errText ? ': ' + errText.slice(0, 80) : ''}`);
+          }
+
+          const saved = await res.json();
+          ghConfig.gistId = saved.id || ghConfig.gistId;
+          ghConfig.lastBackup = new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+          ghConfig.lastSyncRemoteUpdatedAt = saved.updated_at || new Date().toISOString();
+          saveGitHubConfig();
+          pendingRemoteGist = null;
+          setConflictBanner(false);
+
+          const gistInput = document.getElementById('gh-gist-id-input');
+          if (gistInput) gistInput.value = ghConfig.gistId;
+          updateGitHubStatusUI(`Backed up: ${ghConfig.lastBackup}`, 'ok');
+          if (!isAuto) showToast('Backup saved to private GitHub Gist!');
+          return true;
+        } catch (err) {
+          updateGitHubStatusUI('Backup failed', 'error');
+          if (!isAuto) showToast(`Backup failed: ${err.message || 'Unknown error'}`, 'error');
+          return false;
+        }
+      }
+
+      async function restoreFromGitHub(shouldBackupAfter = false) {
+        if (!ghConfig.token || !ghConfig.gistId) {
+          showToast('Enter both your GitHub token and Gist ID to restore.', 'error');
+          return false;
+        }
+
+        try {
+          updateGitHubStatusUI('Restoring…', 'busy');
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
+            headers: {
+              Authorization: `token ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json',
+            },
+          });
+          if (!res.ok) {
+            throw new Error(`GitHub API ${res.status}`);
+          }
+
+          const remoteData = await res.json();
+          mergeRemoteGistIntoLocal(remoteData);
+          ghConfig.lastSyncRemoteUpdatedAt = remoteData.updated_at || new Date().toISOString();
+          saveGitHubConfig();
+          pendingRemoteGist = null;
+          setConflictBanner(false);
+          refreshAll();
+          updateGitHubStatusUI(`Restored: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, 'ok');
+          showToast('Restored & merged data from GitHub Gist!');
+
+          if (shouldBackupAfter) {
+            await backupToGitHub(false, true);
+          }
+          return true;
+        } catch (err) {
+          updateGitHubStatusUI('Restore failed', 'error');
+          showToast(`Restore failed: ${err.message || 'Unknown error'}`, 'error');
+          return false;
+        }
+      }
+
+      function stripExcludedKeys(map = {}, excludeKey = null) {
+        const out = {};
+        Object.keys(map || {}).sort().forEach((k) => {
+          if (k === excludeKey) return;
+          const item = map[k];
+          if (item && typeof item === 'object') {
+            const copy = { ...item };
+            delete copy.updatedAt;
+            out[k] = copy;
+          } else {
+            out[k] = item;
+          }
+        });
+        return out;
+      }
+
+      function normalizeJournalForCompare(arr = [], excludeId = null) {
+        return (Array.isArray(arr) ? arr : [])
+          .filter((x) => x && x.id !== excludeId)
+          .sort((a, b) => (a.id || '').localeCompare(b.id || ''))
+          .map((x) => ({
+            id: x.id || '',
+            date: x.date || '',
+            text: x.text || '',
+            tags: Array.isArray(x.tags) ? [...x.tags].sort() : [],
+            photo: x.photo || null,
+          }));
+      }
+
+      async function isRemoteMatchingExceptPending(pendingChange = null) {
+        if (!ghConfig.token || !ghConfig.gistId) return false;
+        try {
+          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
+            headers: {
+              Authorization: `token ${ghConfig.token}`,
+              Accept: 'application/vnd.github+json',
+            },
+          });
+          if (!res.ok) return false;
+          const remoteData = await res.json();
+          const files = remoteData.files || {};
+          const mainFile = files['yearcommit-main-backup.json'];
+          const healthFile = files['yearcommit-health-backup.json'];
+
+          if (mainFile && mainFile.content) {
+            const remoteMain = JSON.parse(mainFile.content);
+            const excludeEntryKey = pendingChange?.type === 'entry' ? pendingChange.key : null;
+            const excludeJournalId = pendingChange?.type === 'journal' ? pendingChange.id : null;
+
+            const localEntries = stripExcludedKeys(state.entries, excludeEntryKey);
+            const remoteEntries = stripExcludedKeys(remoteMain.entries || {}, excludeEntryKey);
+            if (JSON.stringify(localEntries) !== JSON.stringify(remoteEntries)) return false;
+
+            const localJournals = normalizeJournalForCompare(state.journalEntries, excludeJournalId);
+            const remoteJournals = normalizeJournalForCompare(remoteMain.journalEntries || [], excludeJournalId);
+            if (JSON.stringify(localJournals) !== JSON.stringify(remoteJournals)) return false;
+          }
+
+          if (healthFile && healthFile.content) {
+            const remoteHealth = JSON.parse(healthFile.content);
+            const excludeHealthKey = pendingChange?.type === 'health' ? pendingChange.key : null;
+            const excludeStoolKey = pendingChange?.type === 'stool' ? pendingChange.key : null;
+
+            const localH = stripExcludedKeys(healthLogs, excludeHealthKey);
+            const remoteH = stripExcludedKeys(remoteHealth.healthLogs || {}, excludeHealthKey);
+            if (JSON.stringify(localH) !== JSON.stringify(remoteH)) return false;
+
+            const localS = stripExcludedKeys(stoolLogs, excludeStoolKey);
+            const remoteS = stripExcludedKeys(remoteHealth.stoolLogs || {}, excludeStoolKey);
+            if (JSON.stringify(localS) !== JSON.stringify(remoteS)) return false;
+          }
+
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      async function openPreBackupPrompt(pendingChange = null) {
         if (!ghConfig.autoBackup || !ghConfig.token || !ghConfig.gistId) {
           scheduleGitHubBackup();
+          return;
+        }
+        const alreadyMatches = await isRemoteMatchingExceptPending(pendingChange);
+        if (alreadyMatches) {
+          await backupToGitHub(true, false);
           return;
         }
         const modal = document.getElementById('pre-backup-modal');
@@ -3712,9 +3931,10 @@
           }
           const now = new Date();
           const isoDate = toISODate(now);
+          const newJournalId = `sj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           state.journalEntries = state.journalEntries || [];
           state.journalEntries.push({
-            id: `sj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            id: newJournalId,
             date: isoDate,
             createdAt: now.toISOString(),
             text,
@@ -3730,7 +3950,7 @@
           document.getElementById('sj-photo-preview-wrap').classList.remove('flex');
           renderJournalPage();
           showToast('Journal entry posted!');
-          openPreBackupPrompt();
+          openPreBackupPrompt({ type: 'journal', id: newJournalId });
         });
         document.getElementById('journal-page-search').addEventListener('input', renderJournalPage);
         document.getElementById('journal-page-rank').addEventListener('change', renderJournalPage);
@@ -3775,7 +3995,7 @@
           renderHealthChart();
           renderHealthHistory();
           showToast(`Saved Health Log (${total}/85) for ${healthSelectedDate}`);
-          openPreBackupPrompt();
+          openPreBackupPrompt({ type: 'health', key: healthSelectedDate });
         });
 
         // Clear Health Logs Only
@@ -3828,7 +4048,7 @@
           renderStoolChart();
           renderStoolHistory();
           showToast(`Saved stool log (${count}x, Type ${stoolBristolDraft}) for ${formatStoolTimestamp(key)}`);
-          openPreBackupPrompt();
+          openPreBackupPrompt({ type: 'stool', key });
         });
 
         // Journal char count
@@ -3886,7 +4106,7 @@
           saveState();
           refreshAll();
           showToast(`Saved commit for ${selectedDate}`);
-          openPreBackupPrompt();
+          openPreBackupPrompt({ type: 'entry', key: selectedDate });
         });
 
         // Delete Entry
@@ -4098,7 +4318,7 @@
         });
         document.getElementById('btn-pre-backup-restore').addEventListener('click', () => {
           closePreBackupPrompt();
-          restoreFromGitHub();
+          restoreFromGitHub(true);
         });
         document.getElementById('btn-pre-backup-proceed').addEventListener('click', () => {
           closePreBackupPrompt();
