@@ -402,6 +402,11 @@
             <div>
               <label class="mb-2 block text-xs font-medium text-gh-text">Tags & Moods</label>
               <div id="tag-chips" class="flex flex-wrap gap-1.5"></div>
+              <div class="mt-2 flex items-center gap-1.5">
+                <input id="custom-tag-input" type="text" placeholder="Add custom tag..."
+                  class="flex-1 rounded-md border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+                <button type="button" id="btn-add-custom-tag" class="shrink-0 rounded-md border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">+ Add</button>
+              </div>
             </div>
 
             <!-- Journal Textarea -->
@@ -597,12 +602,89 @@
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-lg font-bold tracking-tight text-gh-text sm:text-xl">Journal</h2>
-          <p class="mt-0.5 text-xs text-gh-muted">Dedicated space to search, filter, read, and edit daily reflections for <span id="journal-year-label" class="font-mono text-gh-text">2027</span>.</p>
+          <p class="mt-0.5 text-xs text-gh-muted">Unlimited standalone journal entries with automatic timestamps, photos, and tags for <span id="journal-year-label" class="font-mono text-gh-text">2027</span>.</p>
         </div>
-        <button type="button" id="btn-journal-back" class="rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
-          ← Back to Dashboard
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-toggle-journal-heatmap" class="rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+            Hide Commit Map
+          </button>
+          <button type="button" id="btn-journal-back" class="rounded-md border border-gh-border bg-gh-card px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+            ← Back to Dashboard
+          </button>
+        </div>
       </div>
+
+      <!-- Toggleable Journal Commit Map -->
+      <section id="journal-heatmap-section" class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-gh-text">
+              <span id="journal-heatmap-count" class="font-mono">0</span> journal entries in <span id="journal-heatmap-year-label" class="font-mono">2027</span>
+            </h3>
+            <p class="text-[11px] text-gh-muted">Brighter squares represent more entries written that day. Click a day to filter.</p>
+          </div>
+          <button type="button" id="btn-journal-clear-date" class="hidden rounded border border-gh-borderMuted bg-gh-bg px-2 py-1 font-mono text-[10px] text-emerald-400 hover:border-gh-border">
+            Clear date filter
+          </button>
+        </div>
+        <div class="overflow-x-auto pb-2">
+          <div class="inline-flex min-w-max flex-col">
+            <div id="journal-heatmap-months" class="mb-1.5 flex pl-8 font-mono text-[10px] text-gh-muted"></div>
+            <div class="flex items-start gap-2">
+              <div id="journal-heatmap-weekdays" class="flex w-6 flex-col justify-between py-[1px] font-mono text-[10px] text-gh-muted" style="height: 108px;"></div>
+              <div id="journal-heatmap-grid" class="flex gap-[3.5px]"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Unlimited Journal Entry Composer -->
+      <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-gh-borderMuted pb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-gh-text">New Journal Entry</h3>
+            <p class="text-[11px] text-gh-muted">Automatic timestamp attached. Add as many entries per day as you like.</p>
+          </div>
+          <span id="journal-auto-timestamp" class="rounded-full border border-gh-border bg-gh-bg px-2.5 py-1 font-mono text-[10px] text-gh-muted"></span>
+        </div>
+
+        <form id="standalone-journal-form" class="space-y-4">
+          <div>
+            <label for="sj-text" class="sr-only">Write your journal entry</label>
+            <textarea id="sj-text" rows="4" required placeholder="Write a thought, moment, reflection, or update..."
+              class="w-full resize-y rounded-lg border border-gh-border bg-gh-bg p-3 text-sm leading-relaxed text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none"></textarea>
+          </div>
+
+          <!-- Tags matching daily commit -->
+          <div>
+            <span class="mb-1.5 block text-xs font-medium text-gh-text">Tags</span>
+            <div id="sj-tag-chips" class="flex flex-wrap gap-1.5"></div>
+            <div class="mt-2 flex items-center gap-1.5 sm:max-w-xs">
+              <input id="sj-custom-tag-input" type="text" placeholder="Add custom tag..."
+                class="flex-1 rounded-md border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
+              <button type="button" id="btn-sj-add-custom-tag" class="shrink-0 rounded-md border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">+ Add</button>
+            </div>
+          </div>
+
+          <!-- Optional Single Photo + Submit -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gh-borderMuted pt-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <label for="sj-photo-input" class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gh-border bg-gh-bg px-3 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle hover:bg-gh-cardHover">
+                <svg class="h-3.5 w-3.5 text-gh-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                Add Photo
+                <input id="sj-photo-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <div id="sj-photo-preview-wrap" class="hidden items-center gap-2 rounded-md border border-gh-border bg-gh-bg p-1">
+                <img id="sj-photo-preview" src="" alt="Preview" class="h-8 w-8 rounded object-cover" />
+                <button type="button" id="btn-sj-remove-photo" class="px-1.5 text-[10px] font-medium text-rose-400 hover:underline">Remove</button>
+              </div>
+            </div>
+            <button type="submit" class="rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043]">
+              Post Journal Entry
+            </button>
+          </div>
+        </form>
+      </section>
 
       <!-- Filter & Search Bar -->
       <section class="rounded-xl border border-gh-border bg-gh-card p-4">
@@ -659,9 +741,7 @@
         </div>
       </div>
 
-      <!-- Calculator + Live Score & Trend Grid -->
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <!-- Left: PUCAI Calculator Form -->
         <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5 lg:col-span-6">
           <div class="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-gh-borderMuted pb-3">
             <div>
@@ -670,19 +750,13 @@
             </div>
             <button type="button" id="btn-health-reset-form" class="rounded border border-gh-border bg-gh-bg px-2.5 py-1 text-[11px] text-gh-muted transition hover:text-gh-text">Reset</button>
           </div>
-
           <form id="pucai-form" class="space-y-4">
-            <div id="pucai-questions" class="space-y-4">
-              <!-- Populated dynamically by renderPucaiQuestions() -->
-            </div>
-
-            <!-- Private Notes -->
+            <div id="pucai-questions" class="space-y-4"></div>
             <div>
               <label for="pucai-notes" class="mb-1.5 block text-xs font-medium text-gh-text">Private Notes (optional)</label>
               <textarea id="pucai-notes" rows="2" placeholder="Triggers, medications, hydration, or anything to mention at your next visit..."
                 class="w-full resize-y rounded-lg border border-gh-border bg-gh-bg p-2.5 text-xs leading-relaxed text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none"></textarea>
             </div>
-
             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div id="pucai-form-date-label" class="font-mono text-[11px] text-gh-subtle"></div>
               <button type="submit" class="rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043]">
@@ -692,9 +766,7 @@
           </form>
         </section>
 
-        <!-- Right: Live Score Summary + Trend Chart -->
         <div class="flex flex-col gap-5 lg:col-span-6">
-          <!-- Live Score Card -->
           <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -705,14 +777,10 @@
                 </div>
               </div>
               <div class="text-right">
-                <span id="pucai-severity-badge" class="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
-                  Remission
-                </span>
+                <span id="pucai-severity-badge" class="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">Remission</span>
                 <p id="pucai-severity-range" class="mt-1 font-mono text-[10px] text-gh-subtle">0–9: Remission</p>
               </div>
             </div>
-
-            <!-- Severity Threshold Reference Bar -->
             <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-gh-bg border border-gh-borderMuted">
               <div id="pucai-score-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
             </div>
@@ -722,14 +790,11 @@
               <span>35 Moderate</span>
               <span>65+ Severe</span>
             </div>
-
-            <!-- Urgent warning when score >= 65 -->
             <div id="pucai-severe-warning" class="mt-4 hidden rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs leading-relaxed text-rose-200">
               <strong class="font-semibold text-rose-300">Score ≥ 65 (Severe):</strong> Please contact your gastroenterologist, care team, or seek prompt medical evaluation.
             </div>
           </section>
 
-          <!-- PUCAI Trend Chart -->
           <section class="flex flex-1 flex-col rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -748,7 +813,6 @@
         </div>
       </div>
 
-      <!-- Recent History Table -->
       <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-gh-borderMuted pb-3">
           <div>
@@ -757,7 +821,6 @@
           </div>
           <span id="health-history-count" class="font-mono text-[11px] text-gh-subtle">0 logs</span>
         </div>
-
         <div id="health-history-container" class="overflow-x-auto">
           <table class="w-full min-w-[600px] text-left text-xs">
             <thead>
@@ -775,11 +838,6 @@
         </div>
       </section>
 
-      <p class="text-center text-[11px] text-gh-subtle">
-        This tracker supports personal symptom monitoring based on the Pediatric Ulcerative Colitis Activity Index (PUCAI) and does not replace professional medical advice or care team guidance.
-      </p>
-
-      <!-- ==================== STOOL / BRISTOL TRACKER (DISCREET) ==================== -->
       <section class="rounded-xl border border-gh-border bg-gh-card p-4 sm:p-5 space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-gh-borderMuted pb-3.5">
           <div>
@@ -789,22 +847,19 @@
             </div>
             <p class="mt-0.5 text-xs text-gh-muted">Track stool frequency, blood presence, and Bristol Stool Chart consistency separately from your journal.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="btn-stool-prev" title="Previous Day" class="rounded-md border border-gh-border bg-gh-bg p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
               <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
             <input id="stool-date-input" type="datetime-local" class="rounded-md border border-gh-border bg-gh-bg px-2.5 py-1.5 font-mono text-xs text-gh-text focus:border-emerald-500 focus:outline-none" />
+            <button type="button" id="btn-stool-now" class="rounded-md border border-gh-border bg-gh-bg px-2.5 py-1.5 text-xs font-medium text-gh-text transition hover:border-gh-subtle">Now</button>
             <button type="button" id="btn-stool-next" title="Next Day" class="rounded-md border border-gh-border bg-gh-bg p-1.5 text-gh-muted transition hover:border-gh-subtle hover:text-gh-text">
               <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-            <button type="button" id="btn-stool-now" class="rounded-md border border-gh-border bg-gh-bg px-2 py-1.5 text-[11px] font-medium text-gh-text transition hover:border-gh-subtle">
-              Now
             </button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <!-- Stool Form -->
           <form id="stool-form" class="space-y-4 lg:col-span-6">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -822,8 +877,6 @@
                 </select>
               </div>
             </div>
-
-            <!-- Bristol Stool Chart Selector (1-7) -->
             <div>
               <div class="mb-1.5 flex items-center justify-between">
                 <span class="text-xs font-medium text-gh-text">Bristol Stool Chart Consistency</span>
@@ -831,13 +884,11 @@
               </div>
               <div id="bristol-selector" class="grid grid-cols-1 gap-1.5 sm:grid-cols-2"></div>
             </div>
-
             <div>
               <label for="stool-notes" class="mb-1.5 block text-xs font-medium text-gh-text">Notes (optional)</label>
               <input id="stool-notes" type="text" placeholder="Urgency, cramping, timing, diet note..."
                 class="w-full rounded-md border border-gh-border bg-gh-bg px-3 py-2 text-xs text-gh-text placeholder-gh-subtle focus:border-emerald-500 focus:outline-none" />
             </div>
-
             <div class="flex items-center justify-between gap-3 pt-1">
               <span id="stool-form-date-label" class="font-mono text-[11px] text-gh-subtle"></span>
               <button type="submit" class="rounded-md bg-[#238636] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#2ea043]">
@@ -846,7 +897,6 @@
             </div>
           </form>
 
-          <!-- Stool Trend Chart -->
           <div class="flex flex-col rounded-lg border border-gh-borderMuted bg-gh-bg p-3.5 lg:col-span-6">
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-semibold text-gh-text">Frequency & Bristol Type Trend</span>
@@ -1249,6 +1299,7 @@
         blockSleepChart: true,
         showDemoBanner: true,
         showJournalTab: true,
+        showJournalHeatmap: true,
         showTargetsTab: true,
         showHealthLog: true,
       };
@@ -1269,6 +1320,7 @@
         ],
         tabs: [
           { key: 'showJournalTab', label: 'Journal Tab', desc: 'Dedicated searchable reflection view' },
+          { key: 'showJournalHeatmap', label: 'Journal Commit Map', desc: 'Heatmap of unlimited entries in Journal tab' },
           { key: 'showTargetsTab', label: 'Targets Page', desc: 'Core benchmarks & custom yearly goals' },
           { key: 'showHealthLog', label: 'Health Log (PUCAI & Stool)', desc: 'Discreet symptom & Bristol tracker tab' },
         ],
@@ -1514,6 +1566,8 @@
         const mainPayload = JSON.stringify({
           type: 'yearcommit-main',
           entries: state.entries,
+          journalEntries: state.journalEntries,
+          customTags: state.customTags,
           settings: state.settings,
           customTargets: state.customTargets,
         }, null, 2);
@@ -1587,6 +1641,8 @@
           if (mainFile && mainFile.content) {
             const parsedMain = JSON.parse(mainFile.content);
             if (parsedMain.entries) state.entries = parsedMain.entries;
+            if (Array.isArray(parsedMain.journalEntries)) state.journalEntries = parsedMain.journalEntries;
+            if (Array.isArray(parsedMain.customTags)) state.customTags = parsedMain.customTags;
             if (parsedMain.settings) {
               state.settings = Object.assign(state.settings, parsedMain.settings);
               state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsedMain.settings.blocks || {});
@@ -1644,6 +1700,8 @@
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object') {
               state.entries = parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {};
+              state.journalEntries = Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [];
+              state.customTags = Array.isArray(parsed.customTags) ? parsed.customTags : [];
               state.settings = Object.assign(
                 {
                   palette: 'green',
@@ -1687,10 +1745,15 @@
       let selectedDate = todayISO;
       let draftRank = 0;
       let draftTags = new Set();
+      let sjDraftTags = new Set();
+      let sjDraftPhoto = null;
+      let journalDateFilter = null;
       let chartRange = 'year';
 
       let state = {
         entries: {},
+        journalEntries: [],
+        customTags: [],
         settings: {
           palette: 'green',
           sleepTarget: 8,
@@ -2134,19 +2197,66 @@
         el.textContent = draftRank > 0 ? `${draftRank} / 10 — ${RANK_LABELS[draftRank] || ''}` : 'Select a rank (1–10)';
       }
 
+      function getAllTags() {
+        const custom = Array.isArray(state.customTags) ? state.customTags : [];
+        return Array.from(new Set([...AVAILABLE_TAGS, ...custom]));
+      }
+
+      function addCustomTag(rawTag, targetSet) {
+        const cleaned = String(rawTag || '').trim().replace(/^#+/, '').slice(0, 24);
+        if (!cleaned) return false;
+        const existing = getAllTags().find((t) => t.toLowerCase() === cleaned.toLowerCase());
+        const finalTag = existing || cleaned;
+        if (!existing) {
+          state.customTags = state.customTags || [];
+          state.customTags.push(finalTag);
+          saveState();
+        }
+        if (targetSet) targetSet.add(finalTag);
+        renderTagChips();
+        renderStandaloneJournalTags();
+        showToast(existing ? `Selected tag "${finalTag}"` : `Added custom tag "${finalTag}"`, existing ? 'info' : 'success');
+        return true;
+      }
+
+      function removeCustomTag(tag) {
+        state.customTags = (state.customTags || []).filter((t) => t !== tag);
+        draftTags.delete(tag);
+        sjDraftTags.delete(tag);
+        saveState();
+        renderTagChips();
+        renderStandaloneJournalTags();
+        showToast(`Removed custom tag "${tag}"`, 'info');
+      }
+
       function renderTagChips() {
         const container = document.getElementById('tag-chips');
         container.innerHTML = '';
-        AVAILABLE_TAGS.forEach((tag) => {
+        const customSet = new Set(state.customTags || []);
+        getAllTags().forEach((tag) => {
           const active = draftTags.has(tag);
+          const isCustom = customSet.has(tag);
           const chip = document.createElement('button');
           chip.type = 'button';
-          chip.className = `rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+          chip.className = `inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
             active
               ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
               : 'border-gh-border bg-gh-bg text-gh-muted hover:border-gh-subtle hover:text-gh-text'
           }`;
-          chip.textContent = tag;
+          chip.appendChild(document.createTextNode(tag));
+          if (isCustom) {
+            const removeBtn = document.createElement('span');
+            removeBtn.setAttribute('role', 'button');
+            removeBtn.setAttribute('aria-label', `Remove ${tag}`);
+            removeBtn.title = `Remove custom tag "${tag}"`;
+            removeBtn.className = 'ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[11px] leading-none opacity-70 transition hover:bg-rose-500/20 hover:text-rose-300 hover:opacity-100';
+            removeBtn.textContent = '×';
+            removeBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              removeCustomTag(tag);
+            });
+            chip.appendChild(removeBtn);
+          }
           chip.addEventListener('click', () => {
             if (draftTags.has(tag)) draftTags.delete(tag);
             else draftTags.add(tag);
@@ -2973,14 +3083,154 @@
       }
 
       /* ---------------- DEDICATED JOURNAL PAGE ---------------- */
+      function renderStandaloneJournalTags() {
+        const container = document.getElementById('sj-tag-chips');
+        if (!container) return;
+        container.innerHTML = '';
+        const customSet = new Set(state.customTags || []);
+        getAllTags().forEach((tag) => {
+          const active = sjDraftTags.has(tag);
+          const isCustom = customSet.has(tag);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+            active
+              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              : 'border-gh-border bg-gh-bg text-gh-muted hover:border-gh-subtle hover:text-gh-text'
+          }`;
+          chip.appendChild(document.createTextNode(tag));
+          if (isCustom) {
+            const removeBtn = document.createElement('span');
+            removeBtn.setAttribute('role', 'button');
+            removeBtn.setAttribute('aria-label', `Remove ${tag}`);
+            removeBtn.title = `Remove custom tag "${tag}"`;
+            removeBtn.className = 'ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[11px] leading-none opacity-70 transition hover:bg-rose-500/20 hover:text-rose-300 hover:opacity-100';
+            removeBtn.textContent = '×';
+            removeBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              removeCustomTag(tag);
+            });
+            chip.appendChild(removeBtn);
+          }
+          chip.addEventListener('click', () => {
+            if (sjDraftTags.has(tag)) sjDraftTags.delete(tag);
+            else sjDraftTags.add(tag);
+            renderStandaloneJournalTags();
+          });
+          container.appendChild(chip);
+        });
+      }
+
+      function renderJournalHeatmap() {
+        const section = document.getElementById('journal-heatmap-section');
+        const toggleBtn = document.getElementById('btn-toggle-journal-heatmap');
+        const visible = Boolean(getBlocks().showJournalHeatmap);
+        section.classList.toggle('hidden', !visible);
+        if (toggleBtn) toggleBtn.textContent = visible ? 'Hide Commit Map' : 'Show Commit Map';
+        if (!visible) return;
+
+        const palette = getPalette();
+        const weekStartMon = state.settings.weekStart === 'mon';
+        const countsByDate = {};
+        let yearTotal = 0;
+
+        (state.journalEntries || []).forEach((item) => {
+          const d = item.date || (item.createdAt ? item.createdAt.slice(0, 10) : '');
+          if (d && d.startsWith(`${selectedYear}-`)) {
+            countsByDate[d] = (countsByDate[d] || 0) + 1;
+            yearTotal++;
+          }
+        });
+
+        document.getElementById('journal-heatmap-count').textContent = yearTotal;
+        document.getElementById('journal-heatmap-year-label').textContent = selectedYear;
+        document.getElementById('btn-journal-clear-date').classList.toggle('hidden', !journalDateFilter);
+
+        const weekdaysEl = document.getElementById('journal-heatmap-weekdays');
+        const labels = weekStartMon
+          ? ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
+          : ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+        weekdaysEl.innerHTML = labels.map((l) => `<span class="leading-[12px]">${l}</span>`).join('');
+
+        const days = getDaysInYear(selectedYear);
+        const firstDay = parseISODate(days[0]);
+        let startOffset = firstDay.getDay();
+        if (weekStartMon) startOffset = (startOffset + 6) % 7;
+
+        const padded = Array(startOffset).fill(null).concat(days);
+        const weeks = [];
+        for (let i = 0; i < padded.length; i += 7) {
+          const chunk = padded.slice(i, i + 7);
+          while (chunk.length < 7) chunk.push(null);
+          weeks.push(chunk);
+        }
+
+        let lastMonth = -1;
+        document.getElementById('journal-heatmap-months').innerHTML = weeks.map((week) => {
+          const firstReal = week.find((d) => d !== null);
+          if (!firstReal) return `<span class="inline-block w-[15.5px] shrink-0"></span>`;
+          const m = parseInt(firstReal.split('-')[1], 10) - 1;
+          const lbl = m !== lastMonth ? MONTH_NAMES[m] : '';
+          lastMonth = m;
+          return `<span class="inline-block w-[15.5px] shrink-0 overflow-visible whitespace-nowrap">${lbl}</span>`;
+        }).join('');
+
+        const gridEl = document.getElementById('journal-heatmap-grid');
+        gridEl.innerHTML = '';
+        weeks.forEach((week) => {
+          const col = document.createElement('div');
+          col.className = 'flex flex-col gap-[3.5px]';
+          week.forEach((iso) => {
+            const cell = document.createElement('div');
+            if (!iso) {
+              cell.className = 'heat-cell empty-pad';
+              col.appendChild(cell);
+              return;
+            }
+            const c = countsByDate[iso] || 0;
+            const colorIdx = c === 0 ? 0 : c === 1 ? 1 : c === 2 ? 2 : c === 3 ? 3 : 4;
+            cell.className = 'heat-cell';
+            if (journalDateFilter === iso) cell.classList.add('selected');
+            cell.style.backgroundColor = palette.colors[colorIdx];
+            cell.title = `${iso}: ${c} ${c === 1 ? 'entry' : 'entries'}`;
+            cell.addEventListener('click', () => {
+              journalDateFilter = journalDateFilter === iso ? null : iso;
+              renderJournalPage();
+            });
+            col.appendChild(cell);
+          });
+          gridEl.appendChild(col);
+        });
+      }
+
       function renderJournalPage() {
         document.getElementById('journal-year-label').textContent = selectedYear;
+        const tsEl = document.getElementById('journal-auto-timestamp');
+        if (tsEl) tsEl.textContent = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+        renderStandaloneJournalTags();
+        renderJournalHeatmap();
+
         const query = document.getElementById('journal-page-search').value.trim().toLowerCase();
         const rankFilter = document.getElementById('journal-page-rank').value;
         const scope = document.getElementById('journal-page-scope').value;
 
-        const list = Object.entries(state.entries)
+        const standaloneItems = (state.journalEntries || [])
+          .filter((item) => {
+            const d = item.date || '';
+            if (journalDateFilter && d !== journalDateFilter) return false;
+            if (scope === 'selected' && !d.startsWith(`${selectedYear}-`)) return false;
+            if (rankFilter !== 'all') return false;
+            if (query) {
+              const hay = `${d} ${item.text || ''} ${(item.tags || []).join(' ')}`.toLowerCase();
+              if (!hay.includes(query)) return false;
+            }
+            return true;
+          })
+          .map((item) => ({ kind: 'standalone', sortKey: item.createdAt || item.date || '', item }));
+
+        const dailyItems = Object.entries(state.entries)
           .filter(([date, entry]) => {
+            if (journalDateFilter && date !== journalDateFilter) return false;
             if (scope === 'selected' && !date.startsWith(`${selectedYear}-`)) return false;
             if (rankFilter !== 'all') {
               const [min, max] = rankFilter.split('-').map(Number);
@@ -2992,18 +3242,45 @@
             }
             return true;
           })
-          .sort(([a], [b]) => b.localeCompare(a));
+          .map(([date, entry]) => ({ kind: 'daily', sortKey: `${date}T00:00:00`, date, entry }));
 
-        document.getElementById('journal-page-count').textContent = `${list.length} ${list.length === 1 ? 'entry' : 'entries'}`;
+        const combined = [...standaloneItems, ...dailyItems].sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+
+        document.getElementById('journal-page-count').textContent = `${combined.length} ${combined.length === 1 ? 'entry' : 'entries'}`;
         const container = document.getElementById('journal-page-list');
 
-        if (list.length === 0) {
+        if (combined.length === 0) {
           container.innerHTML = `<div class="col-span-full rounded-xl border border-dashed border-gh-border p-8 text-center text-xs text-gh-muted">No journal entries match your filters.</div>`;
           return;
         }
 
         const palette = getPalette();
-        container.innerHTML = list.map(([date, entry]) => {
+        container.innerHTML = combined.map((row) => {
+          if (row.kind === 'standalone') {
+            const it = row.item;
+            const tags = (it.tags || [])
+              .map((t) => `<span class="rounded border border-gh-borderMuted bg-gh-bg px-1.5 py-0.5 text-[10px] text-gh-muted">${escapeHTML(t)}</span>`)
+              .join('');
+            const ts = it.createdAt ? new Date(it.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : it.date;
+            return `
+              <article class="flex flex-col justify-between rounded-xl border border-gh-border bg-gh-card p-4 transition hover:border-gh-subtle">
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[11px] font-semibold text-gh-text">${escapeHTML(ts)}</span>
+                    <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-300">Journal</span>
+                  </div>
+                  ${it.photo ? `<img src="${it.photo}" alt="Journal attachment" class="mt-2.5 h-40 w-full rounded-lg border border-gh-borderMuted object-cover" />` : ''}
+                  <p class="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-gh-text/90">${escapeHTML(it.text || '')}</p>
+                </div>
+                <div class="mt-3.5 flex items-center justify-between gap-2 border-t border-gh-borderMuted pt-2.5">
+                  <div class="flex flex-wrap gap-1">${tags}</div>
+                  <button type="button" data-sj-del="${it.id}" class="shrink-0 rounded border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-400 hover:bg-rose-500/20">Delete</button>
+                </div>
+              </article>
+            `;
+          }
+
+          const { date, entry } = row;
           const r = entry.rank || 0;
           const color = getRankColor(r, palette);
           const tags = (entry.tags || [])
@@ -3028,6 +3305,17 @@
 
         container.querySelectorAll('[data-journal-edit]').forEach((btn) => {
           btn.addEventListener('click', () => selectDate(btn.dataset.journalEdit));
+        });
+        container.querySelectorAll('[data-sj-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.sjDel;
+            openConfirm('Delete Journal Entry', 'Remove this standalone journal entry?', () => {
+              state.journalEntries = (state.journalEntries || []).filter((x) => x.id !== id);
+              saveState();
+              renderJournalPage();
+              showToast('Journal entry deleted.', 'info');
+            });
+          });
         });
       }
 
@@ -3244,6 +3532,8 @@
         const payload = {
           type: 'yearcommit-main',
           entries: state.entries,
+          journalEntries: state.journalEntries,
+          customTags: state.customTags,
           settings: state.settings,
           customTargets: state.customTargets,
         };
@@ -3266,6 +3556,8 @@
               throw new Error('Invalid main backup format');
             }
             state.entries = { ...state.entries, ...parsed.entries };
+            if (Array.isArray(parsed.journalEntries)) state.journalEntries = parsed.journalEntries;
+            if (Array.isArray(parsed.customTags)) state.customTags = parsed.customTags;
             if (parsed.settings) {
               state.settings = { ...state.settings, ...parsed.settings };
               state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsed.settings.blocks || {});
@@ -3353,6 +3645,77 @@
         document.getElementById('btn-prev-day').addEventListener('click', () => selectDate(addDays(selectedDate, -1)));
         document.getElementById('btn-next-day').addEventListener('click', () => selectDate(addDays(selectedDate, 1)));
         document.getElementById('btn-journal-back').addEventListener('click', () => switchView('dashboard'));
+        document.getElementById('btn-toggle-journal-heatmap').addEventListener('click', () => {
+          state.settings.blocks.showJournalHeatmap = !getBlocks().showJournalHeatmap;
+          saveState();
+          renderJournalHeatmap();
+          if (activeView === 'settings') renderSettingsPage();
+        });
+        document.getElementById('btn-journal-clear-date').addEventListener('click', () => {
+          journalDateFilter = null;
+          renderJournalPage();
+        });
+        document.getElementById('sj-photo-input').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const maxDim = 900;
+              let { width, height } = img;
+              if (width > maxDim || height > maxDim) {
+                if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; }
+                else { width = Math.round((width * maxDim) / height); height = maxDim; }
+              }
+              canvas.width = width;
+              canvas.height = height;
+              canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+              sjDraftPhoto = canvas.toDataURL('image/jpeg', 0.72);
+              document.getElementById('sj-photo-preview').src = sjDraftPhoto;
+              document.getElementById('sj-photo-preview-wrap').classList.remove('hidden');
+              document.getElementById('sj-photo-preview-wrap').classList.add('flex');
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+          e.target.value = '';
+        });
+        document.getElementById('btn-sj-remove-photo').addEventListener('click', () => {
+          sjDraftPhoto = null;
+          document.getElementById('sj-photo-preview').src = '';
+          document.getElementById('sj-photo-preview-wrap').classList.add('hidden');
+          document.getElementById('sj-photo-preview-wrap').classList.remove('flex');
+        });
+        document.getElementById('standalone-journal-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const text = document.getElementById('sj-text').value.trim();
+          if (!text && !sjDraftPhoto) {
+            showToast('Write a note or attach a photo first.', 'info');
+            return;
+          }
+          const now = new Date();
+          const isoDate = toISODate(now);
+          state.journalEntries = state.journalEntries || [];
+          state.journalEntries.push({
+            id: `sj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            date: isoDate,
+            createdAt: now.toISOString(),
+            text,
+            tags: Array.from(sjDraftTags),
+            photo: sjDraftPhoto,
+          });
+          saveState();
+          document.getElementById('sj-text').value = '';
+          sjDraftTags = new Set();
+          sjDraftPhoto = null;
+          document.getElementById('sj-photo-preview').src = '';
+          document.getElementById('sj-photo-preview-wrap').classList.add('hidden');
+          document.getElementById('sj-photo-preview-wrap').classList.remove('flex');
+          renderJournalPage();
+          showToast('Journal entry posted!');
+        });
         document.getElementById('journal-page-search').addEventListener('input', renderJournalPage);
         document.getElementById('journal-page-rank').addEventListener('change', renderJournalPage);
         document.getElementById('journal-page-scope').addEventListener('change', renderJournalPage);
@@ -3453,7 +3816,25 @@
         // Journal char count
         document.getElementById('journal-text').addEventListener('input', updateJournalCount);
 
-        // Save Entry (editing a demo entry promotes it to a real user entry by removing isDemo)
+        // Custom tag creation (Daily Commit & Journal tab)
+        const handleAddDailyCustomTag = () => {
+          const input = document.getElementById('custom-tag-input');
+          if (addCustomTag(input.value, draftTags)) input.value = '';
+        };
+        document.getElementById('btn-add-custom-tag').addEventListener('click', handleAddDailyCustomTag);
+        document.getElementById('custom-tag-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); handleAddDailyCustomTag(); }
+        });
+
+        const handleAddSjCustomTag = () => {
+          const input = document.getElementById('sj-custom-tag-input');
+          if (addCustomTag(input.value, sjDraftTags)) input.value = '';
+        };
+        document.getElementById('btn-sj-add-custom-tag').addEventListener('click', handleAddSjCustomTag);
+        document.getElementById('sj-custom-tag-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); handleAddSjCustomTag(); }
+        });
+
         const num = document.getElementById('sleep-number');
         const slider = document.getElementById('sleep-slider');
         slider.addEventListener('input', () => { num.value = slider.value; });
