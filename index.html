@@ -1918,6 +1918,16 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
 
+        // Enforce tombstones after merging both files so intentionally deleted items never reappear
+        (state.deletedEntryKeys || []).forEach((k) => { delete state.entries[k]; });
+        const delJournalSet = new Set(state.deletedJournalIds || []);
+        state.journalEntries = (state.journalEntries || []).filter((item) => item && item.id && !delJournalSet.has(item.id));
+        (state.deletedHealthKeys || []).forEach((k) => { delete healthLogs[k]; });
+        (state.deletedStoolKeys || []).forEach((k) => { delete stoolLogs[k]; });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
+        localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
+
         if (!mainFile && !healthFile && legacyFile && legacyFile.content) {
           const parsed = JSON.parse(legacyFile.content);
           if (parsed.entries) state.entries = mergeByUpdatedAt(state.entries, parsed.entries, state.deletedEntryKeys);
@@ -3153,6 +3163,7 @@
               state.deletedHealthKeys = Array.from(new Set([...(state.deletedHealthKeys || []), d]));
               saveHealthLogs();
               saveState();
+              scheduleGitHubBackup();
               renderHealthPage();
               showToast('Health log deleted.', 'info');
             });
@@ -3336,6 +3347,7 @@
               state.deletedStoolKeys = Array.from(new Set([...(state.deletedStoolKeys || []), d]));
               saveStoolLogs();
               saveState();
+              scheduleGitHubBackup();
               renderStoolPage();
               showToast('Stool log deleted.', 'info');
             });
@@ -3580,6 +3592,7 @@
               state.journalEntries = (state.journalEntries || []).filter((x) => x.id !== id);
               state.deletedJournalIds = Array.from(new Set([...(state.deletedJournalIds || []), id]));
               saveState();
+              scheduleGitHubBackup();
               renderJournalPage();
               showToast('Journal entry deleted.', 'info');
             });
@@ -4031,7 +4044,9 @@
             notes: document.getElementById('pucai-notes').value.trim(),
             updatedAt: Date.now(),
           };
+          state.deletedHealthKeys = (state.deletedHealthKeys || []).filter((k) => k !== healthSelectedDate);
           saveHealthLogs();
+          saveState();
           renderHealthChart();
           renderHealthHistory();
           showToast(`Saved Health Log (${total}/85) for ${healthSelectedDate}`);
@@ -4084,7 +4099,9 @@
             timestamp: key,
             updatedAt: Date.now(),
           };
+          state.deletedStoolKeys = (state.deletedStoolKeys || []).filter((k) => k !== key);
           saveStoolLogs();
+          saveState();
           renderStoolChart();
           renderStoolHistory();
           showToast(`Saved stool log (${count}x, Type ${stoolBristolDraft}) for ${formatStoolTimestamp(key)}`);
@@ -4143,6 +4160,7 @@
             isDemo: false,
             updatedAt: Date.now(),
           };
+          state.deletedEntryKeys = (state.deletedEntryKeys || []).filter((k) => k !== selectedDate);
           saveState();
           refreshAll();
           showToast(`Saved commit for ${selectedDate}`);
@@ -4155,6 +4173,7 @@
             delete state.entries[selectedDate];
             state.deletedEntryKeys = Array.from(new Set([...(state.deletedEntryKeys || []), selectedDate]));
             saveState();
+            scheduleGitHubBackup();
             refreshAll();
             showToast('Entry deleted.', 'info');
           });
