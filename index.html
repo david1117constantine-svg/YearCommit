@@ -1553,6 +1553,10 @@
           journalEntries: [],
           customTags: [],
           customTargets: [],
+          deletedJournalIds: [],
+          deletedEntryKeys: [],
+          deletedHealthKeys: [],
+          deletedStoolKeys: [],
           settings: {
             palette: 'green',
             weekStart: 'sun',
@@ -1609,6 +1613,10 @@
                 journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
                 customTags: Array.isArray(parsed.customTags) ? parsed.customTags : [],
                 customTargets: Array.isArray(parsed.customTargets) ? parsed.customTargets : [],
+                deletedJournalIds: Array.isArray(parsed.deletedJournalIds) ? parsed.deletedJournalIds : [],
+                deletedEntryKeys: Array.isArray(parsed.deletedEntryKeys) ? parsed.deletedEntryKeys : [],
+                deletedHealthKeys: Array.isArray(parsed.deletedHealthKeys) ? parsed.deletedHealthKeys : [],
+                deletedStoolKeys: Array.isArray(parsed.deletedStoolKeys) ? parsed.deletedStoolKeys : [],
                 settings: {
                   ...fallback.settings,
                   ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
@@ -1804,9 +1812,9 @@
         el.textContent = text;
         el.className = 'rounded-full border px-2.5 py-1 font-mono text-[11px] ';
         if (tone === 'ok') el.className += 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+        else if (tone === 'warn') el.className += 'border-amber-500/40 bg-amber-500/10 text-amber-300';
         else if (tone === 'error') el.className += 'border-rose-500/40 bg-rose-500/10 text-rose-300';
         else if (tone === 'busy') el.className += 'border-sky-500/40 bg-sky-500/10 text-sky-300';
-        else if (tone === 'warn') el.className += 'border-amber-500/40 bg-amber-500/10 text-amber-300';
         else el.className += 'border-gh-border bg-gh-bg text-gh-muted';
       }
 
@@ -1817,13 +1825,18 @@
         banner.classList.toggle('hidden', !show);
         if (show && msg) {
           const when = remoteUpdatedAt ? new Date(remoteUpdatedAt).toLocaleString() : 'recently';
-          msg.textContent = `Remote Gist was updated on ${when} (newer than this device's last sync). Auto-backup is paused to prevent overwriting data from another device.`;
+          msg.textContent = `Remote Gist was updated at ${when}. Auto-backup was paused to prevent overwriting entries from another device.`;
         }
       }
 
-      function mergeByUpdatedAt(localMap = {}, remoteMap = {}) {
-        const merged = { ...remoteMap };
-        Object.entries(localMap).forEach(([key, localVal]) => {
+      function mergeByUpdatedAt(localMap = {}, remoteMap = {}, deletedKeys = []) {
+        const deletedSet = new Set(deletedKeys || []);
+        const merged = {};
+        Object.entries(remoteMap || {}).forEach(([key, val]) => {
+          if (!deletedSet.has(key)) merged[key] = val;
+        });
+        Object.entries(localMap || {}).forEach(([key, localVal]) => {
+          if (deletedSet.has(key)) return;
           const remoteVal = merged[key];
           if (!remoteVal) {
             merged[key] = localVal;
@@ -1836,13 +1849,14 @@
         return merged;
       }
 
-      function mergeJournalEntries(localArr = [], remoteArr = []) {
+      function mergeJournalEntries(localArr = [], remoteArr = [], deletedIds = []) {
+        const deletedSet = new Set(deletedIds || []);
         const byId = new Map();
         remoteArr.forEach((item) => {
-          if (item && item.id) byId.set(item.id, item);
+          if (item && item.id && !deletedSet.has(item.id)) byId.set(item.id, item);
         });
         localArr.forEach((item) => {
-          if (!item || !item.id) return;
+          if (!item || !item.id || deletedSet.has(item.id)) return;
           const existing = byId.get(item.id);
           if (!existing) {
             byId.set(item.id, item);
@@ -1863,11 +1877,15 @@
 
         if (mainFile && mainFile.content) {
           const parsedMain = JSON.parse(mainFile.content);
+          state.deletedJournalIds = Array.from(new Set([...(state.deletedJournalIds || []), ...(parsedMain.deletedJournalIds || [])]));
+          state.deletedEntryKeys = Array.from(new Set([...(state.deletedEntryKeys || []), ...(parsedMain.deletedEntryKeys || [])]));
+          state.deletedHealthKeys = Array.from(new Set([...(state.deletedHealthKeys || []), ...(parsedMain.deletedHealthKeys || [])]));
+          state.deletedStoolKeys = Array.from(new Set([...(state.deletedStoolKeys || []), ...(parsedMain.deletedStoolKeys || [])]));
           if (parsedMain.entries) {
-            state.entries = mergeByUpdatedAt(state.entries, parsedMain.entries);
+            state.entries = mergeByUpdatedAt(state.entries, parsedMain.entries, state.deletedEntryKeys);
           }
           if (Array.isArray(parsedMain.journalEntries)) {
-            state.journalEntries = mergeJournalEntries(state.journalEntries, parsedMain.journalEntries);
+            state.journalEntries = mergeJournalEntries(state.journalEntries, parsedMain.journalEntries, state.deletedJournalIds);
           }
           if (Array.isArray(parsedMain.customTags)) {
             state.customTags = Array.from(new Set([...parsedMain.customTags, ...(state.customTags || [])]));
@@ -1883,25 +1901,32 @@
 
         if (healthFile && healthFile.content) {
           const parsedHealth = JSON.parse(healthFile.content);
+          if (Array.isArray(parsedHealth.deletedHealthKeys)) {
+            state.deletedHealthKeys = Array.from(new Set([...(state.deletedHealthKeys || []), ...parsedHealth.deletedHealthKeys]));
+          }
+          if (Array.isArray(parsedHealth.deletedStoolKeys)) {
+            state.deletedStoolKeys = Array.from(new Set([...(state.deletedStoolKeys || []), ...parsedHealth.deletedStoolKeys]));
+          }
           if (parsedHealth.healthLogs && typeof parsedHealth.healthLogs === 'object') {
-            healthLogs = mergeByUpdatedAt(healthLogs, parsedHealth.healthLogs);
+            healthLogs = mergeByUpdatedAt(healthLogs, parsedHealth.healthLogs, state.deletedHealthKeys);
             localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
           }
           if (parsedHealth.stoolLogs && typeof parsedHealth.stoolLogs === 'object') {
-            stoolLogs = mergeByUpdatedAt(stoolLogs, parsedHealth.stoolLogs);
+            stoolLogs = mergeByUpdatedAt(stoolLogs, parsedHealth.stoolLogs, state.deletedStoolKeys);
             localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
           }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
 
         if (!mainFile && !healthFile && legacyFile && legacyFile.content) {
           const parsed = JSON.parse(legacyFile.content);
-          if (parsed.entries) state.entries = mergeByUpdatedAt(state.entries, parsed.entries);
+          if (parsed.entries) state.entries = mergeByUpdatedAt(state.entries, parsed.entries, state.deletedEntryKeys);
           if (parsed.healthLogs) {
-            healthLogs = mergeByUpdatedAt(healthLogs, parsed.healthLogs);
+            healthLogs = mergeByUpdatedAt(healthLogs, parsed.healthLogs, state.deletedHealthKeys);
             localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
           }
           if (parsed.stoolLogs) {
-            stoolLogs = mergeByUpdatedAt(stoolLogs, parsed.stoolLogs);
+            stoolLogs = mergeByUpdatedAt(stoolLogs, parsed.stoolLogs, state.deletedStoolKeys);
             localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
           }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1924,12 +1949,16 @@
           customTags: state.customTags,
           settings: state.settings,
           customTargets: state.customTargets,
+          deletedJournalIds: state.deletedJournalIds || [],
+          deletedEntryKeys: state.deletedEntryKeys || [],
           exportedAt: new Date().toISOString(),
         };
         const healthPayload = {
           type: 'yearcommit-health',
           healthLogs,
           stoolLogs,
+          deletedHealthKeys: state.deletedHealthKeys || [],
+          deletedStoolKeys: state.deletedStoolKeys || [],
           exportedAt: new Date().toISOString(),
         };
         return { mainPayload, healthPayload };
@@ -2052,10 +2081,11 @@
         }
       }
 
-      function stripExcludedKeys(map = {}, excludeKey = null) {
+      function stripExcludedKeys(map = {}, excludeKey = null, deletedKeys = []) {
+        const deletedSet = new Set(deletedKeys || []);
         const out = {};
         Object.keys(map || {}).sort().forEach((k) => {
-          if (k === excludeKey) return;
+          if (k === excludeKey || deletedSet.has(k)) return;
           const item = map[k];
           if (item && typeof item === 'object') {
             const copy = { ...item };
@@ -2068,9 +2098,10 @@
         return out;
       }
 
-      function normalizeJournalForCompare(arr = [], excludeId = null) {
+      function normalizeJournalForCompare(arr = [], excludeId = null, deletedIds = []) {
+        const deletedSet = new Set(deletedIds || []);
         return (Array.isArray(arr) ? arr : [])
-          .filter((x) => x && x.id !== excludeId)
+          .filter((x) => x && x.id !== excludeId && !deletedSet.has(x.id))
           .sort((a, b) => (a.id || '').localeCompare(b.id || ''))
           .map((x) => ({
             id: x.id || '',
@@ -2100,13 +2131,15 @@
             const remoteMain = JSON.parse(mainFile.content);
             const excludeEntryKey = pendingChange?.type === 'entry' ? pendingChange.key : null;
             const excludeJournalId = pendingChange?.type === 'journal' ? pendingChange.id : null;
+            const mergedDeletedEntries = Array.from(new Set([...(state.deletedEntryKeys || []), ...(remoteMain.deletedEntryKeys || [])]));
+            const mergedDeletedJournals = Array.from(new Set([...(state.deletedJournalIds || []), ...(remoteMain.deletedJournalIds || [])]));
 
-            const localEntries = stripExcludedKeys(state.entries, excludeEntryKey);
-            const remoteEntries = stripExcludedKeys(remoteMain.entries || {}, excludeEntryKey);
+            const localEntries = stripExcludedKeys(state.entries, excludeEntryKey, mergedDeletedEntries);
+            const remoteEntries = stripExcludedKeys(remoteMain.entries || {}, excludeEntryKey, mergedDeletedEntries);
             if (JSON.stringify(localEntries) !== JSON.stringify(remoteEntries)) return false;
 
-            const localJournals = normalizeJournalForCompare(state.journalEntries, excludeJournalId);
-            const remoteJournals = normalizeJournalForCompare(remoteMain.journalEntries || [], excludeJournalId);
+            const localJournals = normalizeJournalForCompare(state.journalEntries, excludeJournalId, mergedDeletedJournals);
+            const remoteJournals = normalizeJournalForCompare(remoteMain.journalEntries || [], excludeJournalId, mergedDeletedJournals);
             if (JSON.stringify(localJournals) !== JSON.stringify(remoteJournals)) return false;
           }
 
@@ -2114,13 +2147,15 @@
             const remoteHealth = JSON.parse(healthFile.content);
             const excludeHealthKey = pendingChange?.type === 'health' ? pendingChange.key : null;
             const excludeStoolKey = pendingChange?.type === 'stool' ? pendingChange.key : null;
+            const mergedDeletedHealth = Array.from(new Set([...(state.deletedHealthKeys || []), ...(remoteHealth.deletedHealthKeys || [])]));
+            const mergedDeletedStool = Array.from(new Set([...(state.deletedStoolKeys || []), ...(remoteHealth.deletedStoolKeys || [])]));
 
-            const localH = stripExcludedKeys(healthLogs, excludeHealthKey);
-            const remoteH = stripExcludedKeys(remoteHealth.healthLogs || {}, excludeHealthKey);
+            const localH = stripExcludedKeys(healthLogs, excludeHealthKey, mergedDeletedHealth);
+            const remoteH = stripExcludedKeys(remoteHealth.healthLogs || {}, excludeHealthKey, mergedDeletedHealth);
             if (JSON.stringify(localH) !== JSON.stringify(remoteH)) return false;
 
-            const localS = stripExcludedKeys(stoolLogs, excludeStoolKey);
-            const remoteS = stripExcludedKeys(remoteHealth.stoolLogs || {}, excludeStoolKey);
+            const localS = stripExcludedKeys(stoolLogs, excludeStoolKey, mergedDeletedStool);
+            const remoteS = stripExcludedKeys(remoteHealth.stoolLogs || {}, excludeStoolKey, mergedDeletedStool);
             if (JSON.stringify(localS) !== JSON.stringify(remoteS)) return false;
           }
 
@@ -3115,7 +3150,9 @@
             const d = btn.dataset.hDel;
             openConfirm('Delete Health Log', `Remove your PUCAI entry for ${d}?`, () => {
               delete healthLogs[d];
+              state.deletedHealthKeys = Array.from(new Set([...(state.deletedHealthKeys || []), d]));
               saveHealthLogs();
+              saveState();
               renderHealthPage();
               showToast('Health log deleted.', 'info');
             });
@@ -3296,7 +3333,9 @@
             const d = btn.dataset.sDel;
             openConfirm('Delete Stool Log', `Remove your stool tracker entry for ${d}?`, () => {
               delete stoolLogs[d];
+              state.deletedStoolKeys = Array.from(new Set([...(state.deletedStoolKeys || []), d]));
               saveStoolLogs();
+              saveState();
               renderStoolPage();
               showToast('Stool log deleted.', 'info');
             });
@@ -3539,6 +3578,7 @@
             const id = btn.dataset.sjDel;
             openConfirm('Delete Journal Entry', 'Remove this standalone journal entry?', () => {
               state.journalEntries = (state.journalEntries || []).filter((x) => x.id !== id);
+              state.deletedJournalIds = Array.from(new Set([...(state.deletedJournalIds || []), id]));
               saveState();
               renderJournalPage();
               showToast('Journal entry deleted.', 'info');
@@ -4113,6 +4153,7 @@
         document.getElementById('btn-delete-entry').addEventListener('click', () => {
           openConfirm('Delete Entry', `Remove your rank, sleep log, and journal entry for ${selectedDate}?`, () => {
             delete state.entries[selectedDate];
+            state.deletedEntryKeys = Array.from(new Set([...(state.deletedEntryKeys || []), selectedDate]));
             saveState();
             refreshAll();
             showToast('Entry deleted.', 'info');
