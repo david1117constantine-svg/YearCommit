@@ -1139,6 +1139,27 @@
             </span>
           </div>
 
+          <!-- Conflict Protection Warning Banner -->
+          <div id="gh-conflict-banner" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-100">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="font-semibold text-amber-300">Remote Gist has newer changes</p>
+                <p id="gh-conflict-message" class="mt-0.5 text-[11px] leading-relaxed text-amber-100/85">Auto-backup was paused to prevent overwriting entries from another device.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-gh-merge-push" class="rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500">
+                  Merge &amp; Sync
+                </button>
+                <button type="button" id="btn-gh-conflict-restore" class="rounded-md border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/25">
+                  Restore Remote
+                </button>
+                <button type="button" id="btn-gh-force-overwrite" class="rounded-md border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25">
+                  Force Overwrite
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label for="gh-token-input" class="mb-1.5 block text-xs font-medium text-gh-text">GitHub Personal Access Token</label>
@@ -1524,9 +1545,14 @@
       function loadGitHubConfig() {
         try {
           const raw = localStorage.getItem(GH_CONFIG_KEY);
-          if (raw) return Object.assign({ token: '', gistId: '', autoBackup: false, lastBackup: null }, JSON.parse(raw));
+          if (raw) {
+            return Object.assign(
+              { token: '', gistId: '', autoBackup: false, lastBackup: null, lastSyncRemoteUpdatedAt: null },
+              JSON.parse(raw)
+            );
+          }
         } catch (err) {}
-        return { token: '', gistId: '', autoBackup: false, lastBackup: null };
+        return { token: '', gistId: '', autoBackup: false, lastBackup: null, lastSyncRemoteUpdatedAt: null };
       }
 
       function saveGitHubConfig() {
@@ -1537,6 +1563,7 @@
 
       let ghConfig = loadGitHubConfig();
       let ghBackupTimer = null;
+      let pendingRemoteGist = null;
 
       function updateGitHubStatusUI(text, tone = 'muted') {
         const el = document.getElementById('gh-backup-status');
@@ -1546,46 +1573,171 @@
         if (tone === 'ok') el.className += 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
         else if (tone === 'error') el.className += 'border-rose-500/40 bg-rose-500/10 text-rose-300';
         else if (tone === 'busy') el.className += 'border-sky-500/40 bg-sky-500/10 text-sky-300';
+        else if (tone === 'warn') el.className += 'border-amber-500/40 bg-amber-500/10 text-amber-300';
         else el.className += 'border-gh-border bg-gh-bg text-gh-muted';
+      }
+
+      function setConflictBanner(show, remoteUpdatedAt = null) {
+        const banner = document.getElementById('gh-conflict-banner');
+        const msg = document.getElementById('gh-conflict-message');
+        if (!banner) return;
+        banner.classList.toggle('hidden', !show);
+        if (show && msg) {
+          const when = remoteUpdatedAt ? new Date(remoteUpdatedAt).toLocaleString() : 'recently';
+          msg.textContent = `Remote Gist was updated on ${when} (newer than this device's last sync). Auto-backup is paused to prevent overwriting data from another device.`;
+        }
+      }
+
+      function mergeByUpdatedAt(localMap = {}, remoteMap = {}) {
+        const merged = { ...remoteMap };
+        Object.entries(localMap).forEach(([key, localVal]) => {
+          const remoteVal = merged[key];
+          if (!remoteVal) {
+            merged[key] = localVal;
+            return;
+          }
+          const lTime = Number(localVal.updatedAt) || 0;
+          const rTime = Number(remoteVal.updatedAt) || 0;
+          merged[key] = lTime >= rTime ? localVal : remoteVal;
+        });
+        return merged;
+      }
+
+      function mergeJournalEntries(localArr = [], remoteArr = []) {
+        const byId = new Map();
+        remoteArr.forEach((item) => {
+          if (item && item.id) byId.set(item.id, item);
+        });
+        localArr.forEach((item) => {
+          if (!item || !item.id) return;
+          const existing = byId.get(item.id);
+          if (!existing) {
+            byId.set(item.id, item);
+            return;
+          }
+          const lTime = Date.parse(item.createdAt || '') || 0;
+          const rTime = Date.parse(existing.createdAt || '') || 0;
+          byId.set(item.id, lTime >= rTime ? item : existing);
+        });
+        return Array.from(byId.values()).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+      }
+
+      function mergeRemoteGistIntoLocal(remoteData) {
+        const files = remoteData.files || {};
+        const mainFile = files['yearcommit-main-backup.json'];
+        const healthFile = files['yearcommit-health-backup.json'];
+        const legacyFile = files['yearcommit-backup.json'];
+
+        if (mainFile && mainFile.content) {
+          const parsedMain = JSON.parse(mainFile.content);
+          if (parsedMain.entries) {
+            state.entries = mergeByUpdatedAt(state.entries, parsedMain.entries);
+          }
+          if (Array.isArray(parsedMain.journalEntries)) {
+            state.journalEntries = mergeJournalEntries(state.journalEntries, parsedMain.journalEntries);
+          }
+          if (Array.isArray(parsedMain.customTags)) {
+            state.customTags = Array.from(new Set([...parsedMain.customTags, ...(state.customTags || [])]));
+          }
+          if (Array.isArray(parsedMain.customTargets)) {
+            const ctMap = new Map();
+            parsedMain.customTargets.forEach((t) => { if (t && t.id) ctMap.set(t.id, t); });
+            (state.customTargets || []).forEach((t) => { if (t && t.id) ctMap.set(t.id, t); });
+            state.customTargets = Array.from(ctMap.values());
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        if (healthFile && healthFile.content) {
+          const parsedHealth = JSON.parse(healthFile.content);
+          if (parsedHealth.healthLogs && typeof parsedHealth.healthLogs === 'object') {
+            healthLogs = mergeByUpdatedAt(healthLogs, parsedHealth.healthLogs);
+            localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
+          }
+          if (parsedHealth.stoolLogs && typeof parsedHealth.stoolLogs === 'object') {
+            stoolLogs = mergeByUpdatedAt(stoolLogs, parsedHealth.stoolLogs);
+            localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
+          }
+        }
+
+        if (!mainFile && !healthFile && legacyFile && legacyFile.content) {
+          const parsed = JSON.parse(legacyFile.content);
+          if (parsed.entries) state.entries = mergeByUpdatedAt(state.entries, parsed.entries);
+          if (parsed.healthLogs) {
+            healthLogs = mergeByUpdatedAt(healthLogs, parsed.healthLogs);
+            localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
+          }
+          if (parsed.stoolLogs) {
+            stoolLogs = mergeByUpdatedAt(stoolLogs, parsed.stoolLogs);
+            localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
       }
 
       function scheduleGitHubBackup() {
         if (!ghConfig.autoBackup || !ghConfig.token) return;
         clearTimeout(ghBackupTimer);
         ghBackupTimer = setTimeout(() => {
-          backupToGitHub(true);
+          backupToGitHub(true, false);
         }, 1800);
       }
 
-      async function backupToGitHub(silent = false) {
+      async function backupToGitHub(silent = false, forceOverwrite = false) {
         if (!ghConfig.token) {
           if (!silent) showToast('Add your GitHub token in Settings first.', 'error');
           return;
         }
-        updateGitHubStatusUI('Backing up...', 'busy');
-        const mainPayload = JSON.stringify({
-          type: 'yearcommit-main',
-          entries: state.entries,
-          journalEntries: state.journalEntries,
-          customTags: state.customTags,
-          settings: state.settings,
-          customTargets: state.customTargets,
-        }, null, 2);
-        const healthPayload = JSON.stringify({
-          type: 'yearcommit-health',
-          healthLogs,
-          stoolLogs,
-        }, null, 2);
-        const body = {
-          description: 'YearCommit automatic backup (separated main & health data)',
-          public: false,
-          files: {
-            'yearcommit-main-backup.json': { content: mainPayload },
-            'yearcommit-health-backup.json': { content: healthPayload },
-          },
-        };
+        updateGitHubStatusUI('Checking remote...', 'busy');
+        const isUpdate = Boolean(ghConfig.gistId);
+
         try {
-          const isUpdate = Boolean(ghConfig.gistId);
+          // Pre-backup conflict check: compare remote updated_at before PATCH
+          if (isUpdate && !forceOverwrite) {
+            const checkRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
+              headers: {
+                Authorization: `token ${ghConfig.token}`,
+                Accept: 'application/vnd.github+json',
+              },
+            });
+            if (!checkRes.ok) throw new Error(`GitHub API error (${checkRes.status})`);
+            const remoteData = await checkRes.json();
+            const remoteUpdatedAt = remoteData.updated_at || null;
+            const lastSynced = ghConfig.lastSyncRemoteUpdatedAt || null;
+
+            const isRemoteNewer = remoteUpdatedAt && (!lastSynced || remoteUpdatedAt !== lastSynced);
+            if (isRemoteNewer) {
+              pendingRemoteGist = remoteData;
+              updateGitHubStatusUI('Conflict detected — sync paused', 'warn');
+              setConflictBanner(true, remoteUpdatedAt);
+              showToast('Remote Gist has newer changes. Open Settings to Merge or Restore.', 'info');
+              return;
+            }
+          }
+
+          updateGitHubStatusUI('Backing up...', 'busy');
+          const mainPayload = JSON.stringify({
+            type: 'yearcommit-main',
+            entries: state.entries,
+            journalEntries: state.journalEntries,
+            customTags: state.customTags,
+            settings: state.settings,
+            customTargets: state.customTargets,
+          }, null, 2);
+          const healthPayload = JSON.stringify({
+            type: 'yearcommit-health',
+            healthLogs,
+            stoolLogs,
+          }, null, 2);
+          const body = {
+            description: 'YearCommit automatic backup (separated main & health data)',
+            public: false,
+            files: {
+              'yearcommit-main-backup.json': { content: mainPayload },
+              'yearcommit-health-backup.json': { content: healthPayload },
+            },
+          };
+
           const url = isUpdate
             ? `https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`
             : 'https://api.github.com/gists';
@@ -1602,6 +1754,9 @@
           const data = await res.json();
           ghConfig.gistId = data.id;
           ghConfig.lastBackup = new Date().toLocaleString();
+          ghConfig.lastSyncRemoteUpdatedAt = data.updated_at || new Date().toISOString();
+          pendingRemoteGist = null;
+          setConflictBanner(false);
           saveGitHubConfig();
           const idInput = document.getElementById('gh-gist-id-input');
           if (idInput) idInput.value = ghConfig.gistId;
@@ -1684,6 +1839,10 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           }
 
+          ghConfig.lastSyncRemoteUpdatedAt = data.updated_at || null;
+          pendingRemoteGist = null;
+          setConflictBanner(false);
+          saveGitHubConfig();
           updateGitHubStatusUI('Restored successfully', 'ok');
           refreshAll();
           showToast('Restored separated data from GitHub Gist!');
@@ -3441,12 +3600,18 @@
         document.getElementById('gh-token-input').value = ghConfig.token || '';
         document.getElementById('gh-gist-id-input').value = ghConfig.gistId || '';
         document.getElementById('gh-auto-backup-toggle').checked = Boolean(ghConfig.autoBackup);
-        if (ghConfig.lastBackup) {
-          updateGitHubStatusUI(`Backed up: ${ghConfig.lastBackup}`, 'ok');
-        } else if (ghConfig.token) {
-          updateGitHubStatusUI('Ready to back up', 'muted');
+        if (pendingRemoteGist) {
+          setConflictBanner(true, pendingRemoteGist.updated_at);
+          updateGitHubStatusUI('Conflict detected — sync paused', 'warn');
         } else {
-          updateGitHubStatusUI('Not connected', 'muted');
+          setConflictBanner(false);
+          if (ghConfig.lastBackup) {
+            updateGitHubStatusUI(`Backed up: ${ghConfig.lastBackup}`, 'ok');
+          } else if (ghConfig.token) {
+            updateGitHubStatusUI('Ready to back up', 'muted');
+          } else {
+            updateGitHubStatusUI('Not connected', 'muted');
+          }
         }
       }
 
@@ -4014,13 +4179,36 @@
           ghConfig.token = document.getElementById('gh-token-input').value.trim();
           ghConfig.gistId = document.getElementById('gh-gist-id-input').value.trim();
           saveGitHubConfig();
-          backupToGitHub(false);
+          backupToGitHub(false, false);
         });
         document.getElementById('btn-gh-restore').addEventListener('click', () => {
           ghConfig.token = document.getElementById('gh-token-input').value.trim();
           ghConfig.gistId = document.getElementById('gh-gist-id-input').value.trim();
           saveGitHubConfig();
           restoreFromGitHub();
+        });
+        document.getElementById('btn-gh-merge-push').addEventListener('click', async () => {
+          if (!pendingRemoteGist) return;
+          try {
+            mergeRemoteGistIntoLocal(pendingRemoteGist);
+            refreshAll();
+            await backupToGitHub(false, true);
+            showToast('Merged remote and local entries, then synced to GitHub!');
+          } catch (err) {
+            showToast('Merge failed: ' + (err.message || 'Unknown error'), 'error');
+          }
+        });
+        document.getElementById('btn-gh-conflict-restore').addEventListener('click', () => {
+          restoreFromGitHub();
+        });
+        document.getElementById('btn-gh-force-overwrite').addEventListener('click', () => {
+          openConfirm(
+            'Force Overwrite Remote Gist',
+            'Replace the remote GitHub Gist with this device\'s current data? Any newer entries on other devices will be overwritten.',
+            () => {
+              backupToGitHub(false, true);
+            }
+          );
         });
         document.getElementById('btn-clear-all').addEventListener('click', () => {
           openConfirm('Clear All Data', 'This will permanently delete all saved daily entries, journal notes, and custom targets from this browser.', () => {
