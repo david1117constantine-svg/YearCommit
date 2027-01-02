@@ -1254,6 +1254,30 @@
     </div>
   </div>
 
+  <!-- ==================== PRE-BACKUP RESTORE PROMPT MODAL ==================== -->
+  <div id="pre-backup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-md rounded-xl border border-amber-500/40 bg-gh-card p-5 shadow-2xl">
+      <div class="flex items-start gap-3">
+        <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          </svg>
+        </div>
+        <div>
+          <h4 class="text-sm font-semibold text-gh-text">Restore previous data before auto-backup?</h4>
+          <p class="mt-1 text-xs leading-relaxed text-gh-muted">
+            Have you restored your previous data from GitHub before I auto-backup this new entry? Backing up without restoring first on a fresh session could miss entries from another device.
+          </p>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" id="btn-pre-backup-cancel" class="rounded-md border border-gh-border bg-gh-bg px-3 py-1.5 text-xs font-medium text-gh-muted hover:bg-gh-cardHover hover:text-gh-text">Skip Backup</button>
+        <button type="button" id="btn-pre-backup-restore" class="rounded-md border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25">Restore First</button>
+        <button type="button" id="btn-pre-backup-proceed" class="rounded-md bg-[#238636] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2ea043]">Yes, Auto-Backup Now</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast-container" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
 
@@ -1518,16 +1542,226 @@
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          scheduleGitHubBackup();
         } catch (err) {
           showToast('Could not save data to localStorage.', 'error');
         }
       }
 
+      function createDefaultState() {
+        return {
+          entries: {},
+          journalEntries: [],
+          customTags: [],
+          customTargets: [],
+          settings: {
+            palette: 'green',
+            weekStart: 'sun',
+            defaultYear: 2027,
+            sleepTarget: 8,
+            rankTarget: 7.5,
+            daysTarget: 300,
+            streakTarget: 30,
+            blocks: { ...DEFAULT_BLOCKS },
+          },
+        };
+      }
+
+      const todayISO = toISODate(new Date());
+      let state = createDefaultState();
+      let healthLogs = {};
+      let stoolLogs = {};
+      let activeView = 'dashboard';
+      let selectedYear = 2027;
+      let selectedDate = todayISO;
+      let draftRank = 0;
+      let draftTags = new Set();
+      let sjDraftTags = new Set();
+      let sjDraftPhoto = null;
+      let journalDateFilter = null;
+      let chartRange = 'year';
+      let sleepChart = null;
+      let pucaiChart = null;
+      let stoolChart = null;
+      let healthSelectedDate = todayISO;
+      let stoolSelectedDate = toDateTimeLocal(new Date());
+      let stoolBristolDraft = 4;
+      let pucaiDraft = {
+        abdominalPain: 0,
+        rectalBleeding: 0,
+        stoolConsistency: 0,
+        stoolFrequency: 0,
+        nocturnalStools: 0,
+        activityLevel: 0,
+      };
+      let confirmCallback = null;
+
+      function loadState() {
+        const fallback = createDefaultState();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              state = {
+                ...fallback,
+                ...parsed,
+                entries: parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {},
+                journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [],
+                customTags: Array.isArray(parsed.customTags) ? parsed.customTags : [],
+                customTargets: Array.isArray(parsed.customTargets) ? parsed.customTargets : [],
+                settings: {
+                  ...fallback.settings,
+                  ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+                  blocks: {
+                    ...DEFAULT_BLOCKS,
+                    ...(parsed.settings && parsed.settings.blocks ? parsed.settings.blocks : {}),
+                  },
+                },
+              };
+            }
+          }
+        } catch (err) {
+          state = fallback;
+        }
+
+        try {
+          const rawHealth = localStorage.getItem(HEALTH_STORAGE_KEY);
+          healthLogs = rawHealth ? JSON.parse(rawHealth) : {};
+        } catch (err) {
+          healthLogs = {};
+        }
+
+        try {
+          const rawStool = localStorage.getItem(STOOL_STORAGE_KEY);
+          stoolLogs = rawStool ? JSON.parse(rawStool) : {};
+        } catch (err) {
+          stoolLogs = {};
+        }
+
+        selectedYear = Number(state.settings.defaultYear) || 2027;
+        selectedDate = todayISO.startsWith(String(selectedYear)) ? todayISO : `${selectedYear}-01-01`;
+      }
+
+      function getPalette() {
+        return PALETTES[state.settings.palette] || PALETTES.green;
+      }
+
+      function getDemoEntryCount() {
+        return Object.values(state.entries).filter((e) => e && e.isDemo === true).length;
+      }
+
+      function getYearMetrics() {
+        const days = getDaysInYear(selectedYear);
+        const loggedDays = days.filter((d) => Boolean(state.entries[d]));
+        const loggedCount = loggedDays.length;
+
+        let streak = 0;
+        for (let i = days.length - 1; i >= 0; i--) {
+          const iso = days[i];
+          if (iso > todayISO) continue;
+          if (state.entries[iso]) streak++;
+          else if (streak > 0) break;
+        }
+
+        const ranks = loggedDays.map((d) => state.entries[d].rank).filter((r) => typeof r === 'number' && r > 0);
+        const avgRank = ranks.length ? ranks.reduce((a, b) => a + b, 0) / ranks.length : null;
+
+        const sleeps = loggedDays.map((d) => state.entries[d].sleep).filter((s) => typeof s === 'number');
+        const avgSleep = sleeps.length ? sleeps.reduce((a, b) => a + b, 0) / sleeps.length : null;
+
+        const monthBuckets = Array.from({ length: 12 }, () => ({ sum: 0, count: 0 }));
+        loggedDays.forEach((d) => {
+          const r = state.entries[d].rank;
+          if (typeof r === 'number' && r > 0) {
+            const m = parseInt(d.split('-')[1], 10) - 1;
+            monthBuckets[m].sum += r;
+            monthBuckets[m].count++;
+          }
+        });
+
+        let bestMonth = null;
+        monthBuckets.forEach((b, idx) => {
+          if (b.count >= 3) {
+            const avg = b.sum / b.count;
+            if (!bestMonth || avg > bestMonth.avg) {
+              bestMonth = { name: MONTH_FULL[idx], avg };
+            }
+          }
+        });
+
+        return { loggedCount, totalDays: days.length, streak, avgRank, avgSleep, bestMonth };
+      }
+
+      function renderStats() {
+        const { loggedCount, totalDays, streak, avgRank, avgSleep, bestMonth } = getYearMetrics();
+        document.getElementById('stat-days-logged').textContent = loggedCount;
+        document.getElementById('stat-days-total').textContent = `/ ${totalDays}`;
+        document.getElementById('stat-streak').textContent = streak;
+        document.getElementById('stat-avg-rank').textContent = avgRank !== null ? avgRank.toFixed(1) : '—';
+        document.getElementById('stat-avg-sleep').textContent = avgSleep !== null ? avgSleep.toFixed(1) : '—';
+        document.getElementById('stat-best-month').textContent = bestMonth ? bestMonth.name : '—';
+        document.getElementById('stat-best-month-score').textContent = bestMonth ? `${bestMonth.avg.toFixed(1)}/10` : '';
+
+        document.getElementById('heatmap-commit-count').textContent = loggedCount;
+        document.getElementById('heatmap-year-label').textContent = selectedYear;
+
+        const badge = document.getElementById('nav-streak-badge');
+        if (badge) {
+          badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>${streak}d streak`;
+          badge.classList.toggle('hidden', streak === 0);
+        }
+      }
+
+      function switchView(viewName) {
+        activeView = viewName;
+        const views = ['dashboard', 'journal', 'targets', 'health', 'settings'];
+        views.forEach((v) => {
+          const el = document.getElementById(`view-${v}`);
+          if (el) el.classList.toggle('hidden', v !== viewName);
+        });
+
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          const active = btn.dataset.viewTab === viewName;
+          btn.classList.toggle('bg-gh-bg', active);
+          btn.classList.toggle('text-gh-text', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-gh-muted', !active);
+        });
+
+        if (viewName === 'dashboard') {
+          renderHeatmap();
+          renderStats();
+          renderSleepChart();
+        } else if (viewName === 'journal') {
+          renderJournalPage();
+        } else if (viewName === 'targets') {
+          renderTargetsPage();
+        } else if (viewName === 'health') {
+          renderHealthPage();
+        } else if (viewName === 'settings') {
+          renderSettingsPage();
+        }
+      }
+
+      function openConfirm(title, message, onOk) {
+        confirmCallback = onOk;
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        confirmCallback = null;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
       function saveHealthLogs() {
         try {
           localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
-          scheduleGitHubBackup();
         } catch (err) {
           showToast('Could not save health logs.', 'error');
         }
@@ -1536,7 +1770,6 @@
       function saveStoolLogs() {
         try {
           localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
-          scheduleGitHubBackup();
         } catch (err) {
           showToast('Could not save stool logs.', 'error');
         }
@@ -1683,403 +1916,20 @@
         }, 1800);
       }
 
-      async function backupToGitHub(silent = false, forceOverwrite = false) {
-        if (!ghConfig.token) {
-          if (!silent) showToast('Add your GitHub token in Settings first.', 'error');
+      function openPreBackupPrompt() {
+        if (!ghConfig.autoBackup || !ghConfig.token || !ghConfig.gistId) {
+          scheduleGitHubBackup();
           return;
         }
-        updateGitHubStatusUI('Checking remote...', 'busy');
-        const isUpdate = Boolean(ghConfig.gistId);
-
-        try {
-          // Pre-backup conflict check: compare remote updated_at before PATCH
-          if (isUpdate && !forceOverwrite) {
-            const checkRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
-              headers: {
-                Authorization: `token ${ghConfig.token}`,
-                Accept: 'application/vnd.github+json',
-              },
-            });
-            if (!checkRes.ok) throw new Error(`GitHub API error (${checkRes.status})`);
-            const remoteData = await checkRes.json();
-            const remoteUpdatedAt = remoteData.updated_at || null;
-            const lastSynced = ghConfig.lastSyncRemoteUpdatedAt || null;
-
-            const isRemoteNewer = remoteUpdatedAt && (!lastSynced || remoteUpdatedAt !== lastSynced);
-            if (isRemoteNewer) {
-              pendingRemoteGist = remoteData;
-              updateGitHubStatusUI('Conflict detected — sync paused', 'warn');
-              setConflictBanner(true, remoteUpdatedAt);
-              showToast('Remote Gist has newer changes. Open Settings to Merge or Restore.', 'info');
-              return;
-            }
-          }
-
-          updateGitHubStatusUI('Backing up...', 'busy');
-          const mainPayload = JSON.stringify({
-            type: 'yearcommit-main',
-            entries: state.entries,
-            journalEntries: state.journalEntries,
-            customTags: state.customTags,
-            settings: state.settings,
-            customTargets: state.customTargets,
-          }, null, 2);
-          const healthPayload = JSON.stringify({
-            type: 'yearcommit-health',
-            healthLogs,
-            stoolLogs,
-          }, null, 2);
-          const body = {
-            description: 'YearCommit automatic backup (separated main & health data)',
-            public: false,
-            files: {
-              'yearcommit-main-backup.json': { content: mainPayload },
-              'yearcommit-health-backup.json': { content: healthPayload },
-            },
-          };
-
-          const url = isUpdate
-            ? `https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`
-            : 'https://api.github.com/gists';
-          const res = await fetch(url, {
-            method: isUpdate ? 'PATCH' : 'POST',
-            headers: {
-              Authorization: `token ${ghConfig.token}`,
-              Accept: 'application/vnd.github+json',
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(body),
-          });
-          if (!res.ok) throw new Error(`GitHub API error (${res.status})`);
-          const data = await res.json();
-          ghConfig.gistId = data.id;
-          ghConfig.lastBackup = new Date().toLocaleString();
-          ghConfig.lastSyncRemoteUpdatedAt = data.updated_at || new Date().toISOString();
-          pendingRemoteGist = null;
-          setConflictBanner(false);
-          saveGitHubConfig();
-          const idInput = document.getElementById('gh-gist-id-input');
-          if (idInput) idInput.value = ghConfig.gistId;
-          updateGitHubStatusUI(`Backed up: ${ghConfig.lastBackup}`, 'ok');
-          if (!silent) showToast('Backed up main & health data separately to private Gist!');
-        } catch (err) {
-          updateGitHubStatusUI('Backup failed', 'error');
-          if (!silent) showToast(err.message || 'GitHub backup failed.', 'error');
-        }
-      }
-
-      async function restoreFromGitHub() {
-        if (!ghConfig.token || !ghConfig.gistId) {
-          showToast('Enter both your GitHub token and Gist ID to restore.', 'error');
-          return;
-        }
-        updateGitHubStatusUI('Restoring...', 'busy');
-        try {
-          const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(ghConfig.gistId)}`, {
-            headers: {
-              Authorization: `token ${ghConfig.token}`,
-              Accept: 'application/vnd.github+json',
-            },
-          });
-          if (!res.ok) throw new Error(`GitHub API error (${res.status})`);
-          const data = await res.json();
-          const files = data.files || {};
-          const mainFile = files['yearcommit-main-backup.json'];
-          const healthFile = files['yearcommit-health-backup.json'];
-          const legacyFile = files['yearcommit-backup.json'];
-
-          if (!mainFile && !healthFile && !legacyFile) {
-            throw new Error('Backup files not found in Gist.');
-          }
-
-          // Restore separated main (non-health) data
-          if (mainFile && mainFile.content) {
-            const parsedMain = JSON.parse(mainFile.content);
-            if (parsedMain.entries) state.entries = parsedMain.entries;
-            if (Array.isArray(parsedMain.journalEntries)) state.journalEntries = parsedMain.journalEntries;
-            if (Array.isArray(parsedMain.customTags)) state.customTags = parsedMain.customTags;
-            if (parsedMain.settings) {
-              state.settings = Object.assign(state.settings, parsedMain.settings);
-              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsedMain.settings.blocks || {});
-            }
-            if (Array.isArray(parsedMain.customTargets)) state.customTargets = parsedMain.customTargets;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          }
-
-          // Restore separated health data
-          if (healthFile && healthFile.content) {
-            const parsedHealth = JSON.parse(healthFile.content);
-            if (parsedHealth.healthLogs && typeof parsedHealth.healthLogs === 'object') {
-              healthLogs = parsedHealth.healthLogs;
-              localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
-            }
-            if (parsedHealth.stoolLogs && typeof parsedHealth.stoolLogs === 'object') {
-              stoolLogs = parsedHealth.stoolLogs;
-              localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
-            }
-          }
-
-          // Fallback for legacy single-file backup
-          if (!mainFile && !healthFile && legacyFile && legacyFile.content) {
-            const parsed = JSON.parse(legacyFile.content);
-            if (parsed.entries) state.entries = parsed.entries;
-            if (parsed.settings) {
-              state.settings = Object.assign(state.settings, parsed.settings);
-              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, parsed.settings.blocks || {});
-            }
-            if (Array.isArray(parsed.customTargets)) state.customTargets = parsed.customTargets;
-            if (parsed.healthLogs && typeof parsed.healthLogs === 'object') {
-              healthLogs = parsed.healthLogs;
-              localStorage.setItem(HEALTH_STORAGE_KEY, JSON.stringify(healthLogs));
-            }
-            if (parsed.stoolLogs && typeof parsed.stoolLogs === 'object') {
-              stoolLogs = parsed.stoolLogs;
-              localStorage.setItem(STOOL_STORAGE_KEY, JSON.stringify(stoolLogs));
-            }
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          }
-
-          ghConfig.lastSyncRemoteUpdatedAt = data.updated_at || null;
-          pendingRemoteGist = null;
-          setConflictBanner(false);
-          saveGitHubConfig();
-          updateGitHubStatusUI('Restored successfully', 'ok');
-          refreshAll();
-          showToast('Restored separated data from GitHub Gist!');
-        } catch (err) {
-          updateGitHubStatusUI('Restore failed', 'error');
-          showToast(err.message || 'Restore from GitHub failed.', 'error');
-        }
-      }
-
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              state.entries = parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {};
-              state.journalEntries = Array.isArray(parsed.journalEntries) ? parsed.journalEntries : [];
-              state.customTags = Array.isArray(parsed.customTags) ? parsed.customTags : [];
-              state.settings = Object.assign(
-                {
-                  palette: 'green',
-                  sleepTarget: 8,
-                  rankTarget: 7.5,
-                  daysTarget: 300,
-                  streakTarget: 30,
-                  weekStart: 'sun',
-                  defaultYear: 2027,
-                  rankScale: 10,
-                  blocks: { ...DEFAULT_BLOCKS },
-                },
-                parsed.settings || {}
-              );
-              state.settings.blocks = Object.assign({ ...DEFAULT_BLOCKS }, state.settings.blocks || {});
-              state.customTargets = Array.isArray(parsed.customTargets) ? parsed.customTargets : [];
-            }
-          }
-          const hRaw = localStorage.getItem(HEALTH_STORAGE_KEY);
-          healthLogs = hRaw ? JSON.parse(hRaw) || {} : {};
-          const sRaw = localStorage.getItem(STOOL_STORAGE_KEY);
-          stoolLogs = sRaw ? JSON.parse(sRaw) || {} : {};
-        } catch (err) {
-          healthLogs = {};
-          stoolLogs = {};
-        }
-        selectedYear = parseInt(state.settings.defaultYear, 10) || 2027;
-        selectedDate = todayISO.startsWith(String(selectedYear)) ? todayISO : `${selectedYear}-01-01`;
-        healthSelectedDate = selectedDate;
-        stoolSelectedDate = toDateTimeLocal(new Date());
-      }
-
-      const todayDate = new Date();
-      const todayISO = toISODate(todayDate);
-
-      let activeView = 'dashboard';
-      let sleepChart = null;
-      let stoolChart = null;
-      let confirmCallback = null;
-      let selectedYear = 2027;
-      let selectedDate = todayISO;
-      let draftRank = 0;
-      let draftTags = new Set();
-      let sjDraftTags = new Set();
-      let sjDraftPhoto = null;
-      let journalDateFilter = null;
-      let chartRange = 'year';
-
-      let state = {
-        entries: {},
-        journalEntries: [],
-        customTags: [],
-        settings: {
-          palette: 'green',
-          sleepTarget: 8,
-          rankTarget: 7.5,
-          daysTarget: 300,
-          streakTarget: 30,
-          weekStart: 'sun', // 'sun' | 'mon'
-          defaultYear: 2027,
-          rankScale: 10,
-          blocks: { ...DEFAULT_BLOCKS },
-        },
-        customTargets: [],
-      };
-
-      let healthLogs = {}; // Stored separately under HEALTH_STORAGE_KEY
-      let healthSelectedDate = todayISO;
-      let pucaiDraft = {
-        abdominalPain: 0,
-        rectalBleeding: 0,
-        stoolConsistency: 0,
-        stoolFrequency: 0,
-        nocturnalStools: 0,
-        activityLevel: 0,
-      };
-      let pucaiChart = null;
-
-      let stoolLogs = {}; // Stored separately under STOOL_STORAGE_KEY
-      let stoolSelectedDate = toDateTimeLocal(new Date());
-      let stoolBristolDraft = 4;
-      function getPalette() {
-        return PALETTES[state.settings.palette] || PALETTES.green;
-      }
-
-      function getDemoEntryCount() {
-        return Object.values(state.entries).filter((e) => e && e.isDemo === true).length;
-      }
-
-      function getYearMetrics() {
-        const days = getDaysInYear(selectedYear);
-        let loggedCount = 0;
-        let rankSum = 0;
-        let rankCount = 0;
-        let sleepSum = 0;
-        let sleepCount = 0;
-        const monthBuckets = Array.from({ length: 12 }, () => ({ sum: 0, count: 0 }));
-
-        days.forEach((iso) => {
-          const e = state.entries[iso];
-          if (!e) return;
-          loggedCount++;
-          if (typeof e.rank === 'number' && e.rank > 0) {
-            rankSum += e.rank;
-            rankCount++;
-            const m = parseInt(iso.split('-')[1], 10) - 1;
-            monthBuckets[m].sum += e.rank;
-            monthBuckets[m].count++;
-          }
-          if (typeof e.sleep === 'number') {
-            sleepSum += e.sleep;
-            sleepCount++;
-          }
-        });
-
-        let streak = 0;
-        const anchor = days.includes(todayISO) ? todayISO : days[days.length - 1];
-        let cursor = anchor;
-        while (state.entries[cursor] && cursor.startsWith(`${selectedYear}-`)) {
-          streak++;
-          cursor = addDays(cursor, -1);
-        }
-
-        let bestMonth = null;
-        monthBuckets.forEach((b, idx) => {
-          if (b.count > 0) {
-            const avg = b.sum / b.count;
-            if (!bestMonth || avg > bestMonth.avg) {
-              bestMonth = { index: idx, name: MONTH_FULL[idx], avg };
-            }
-          }
-        });
-
-        return {
-          totalDays: days.length,
-          loggedCount,
-          streak,
-          avgRank: rankCount > 0 ? rankSum / rankCount : null,
-          avgSleep: sleepCount > 0 ? sleepSum / sleepCount : null,
-          bestMonth,
-        };
-      }
-
-      function renderStats() {
-        const { totalDays, loggedCount, streak, avgRank, avgSleep, bestMonth } = getYearMetrics();
-
-        document.getElementById('stat-days-logged').textContent = loggedCount;
-        document.getElementById('stat-days-total').textContent = `/ ${totalDays}`;
-        document.getElementById('stat-streak').textContent = streak;
-        document.getElementById('stat-avg-rank').textContent = avgRank !== null ? avgRank.toFixed(1) : '—';
-        document.getElementById('stat-avg-sleep').textContent = avgSleep !== null ? avgSleep.toFixed(1) : '—';
-
-        if (bestMonth) {
-          document.getElementById('stat-best-month').textContent = bestMonth.name;
-          document.getElementById('stat-best-month-score').textContent = `${bestMonth.avg.toFixed(1)}/10`;
-        } else {
-          document.getElementById('stat-best-month').textContent = '—';
-          document.getElementById('stat-best-month-score').textContent = '';
-        }
-
-        document.getElementById('heatmap-commit-count').textContent = loggedCount;
-        document.getElementById('heatmap-year-label').textContent = selectedYear;
-
-        const badge = document.getElementById('nav-streak-badge');
-        if (badge) {
-          badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>${streak}d streak`;
-        }
-
-        const banner = document.getElementById('demo-banner');
-        document.getElementById('demo-banner-year').textContent = selectedYear;
-        if (loggedCount === 0 && getBlocks().showDemoBanner) {
-          banner.classList.remove('hidden');
-          banner.classList.add('flex');
-        } else {
-          banner.classList.add('hidden');
-          banner.classList.remove('flex');
-        }
-      }
-
-      function switchView(viewName) {
-        activeView = viewName;
-        const views = {
-          dashboard: 'view-dashboard',
-          journal: 'view-journal',
-          targets: 'view-targets',
-          health: 'view-health',
-          settings: 'view-settings',
-        };
-        Object.entries(views).forEach(([key, id]) => {
-          document.getElementById(id).classList.toggle('hidden', key !== viewName);
-        });
-        document.querySelectorAll('[data-view-tab]').forEach((btn) => {
-          const isActive = btn.dataset.viewTab === viewName;
-          btn.classList.toggle('bg-gh-bg', isActive);
-          btn.classList.toggle('text-gh-text', isActive);
-          btn.classList.toggle('font-semibold', isActive);
-          btn.classList.toggle('shadow-sm', isActive);
-          btn.classList.toggle('text-gh-muted', !isActive);
-          btn.classList.toggle('font-medium', !isActive);
-        });
-
-        if (viewName === 'journal') renderJournalPage();
-        if (viewName === 'targets') renderTargetsPage();
-        if (viewName === 'health') renderHealthPage();
-        if (viewName === 'settings') renderSettingsPage();
-      }
-
-      function openConfirm(title, message, onConfirm) {
-        confirmCallback = onConfirm;
-        document.getElementById('confirm-title').textContent = title;
-        document.getElementById('confirm-message').textContent = message;
-        const modal = document.getElementById('confirm-modal');
+        const modal = document.getElementById('pre-backup-modal');
+        if (!modal) return;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       }
 
-      function closeConfirm() {
-        confirmCallback = null;
-        const modal = document.getElementById('confirm-modal');
+      function closePreBackupPrompt() {
+        const modal = document.getElementById('pre-backup-modal');
+        if (!modal) return;
         modal.classList.add('hidden');
         modal.classList.remove('flex');
       }
@@ -3880,6 +3730,7 @@
           document.getElementById('sj-photo-preview-wrap').classList.remove('flex');
           renderJournalPage();
           showToast('Journal entry posted!');
+          openPreBackupPrompt();
         });
         document.getElementById('journal-page-search').addEventListener('input', renderJournalPage);
         document.getElementById('journal-page-rank').addEventListener('change', renderJournalPage);
@@ -3924,6 +3775,7 @@
           renderHealthChart();
           renderHealthHistory();
           showToast(`Saved Health Log (${total}/85) for ${healthSelectedDate}`);
+          openPreBackupPrompt();
         });
 
         // Clear Health Logs Only
@@ -3976,6 +3828,7 @@
           renderStoolChart();
           renderStoolHistory();
           showToast(`Saved stool log (${count}x, Type ${stoolBristolDraft}) for ${formatStoolTimestamp(key)}`);
+          openPreBackupPrompt();
         });
 
         // Journal char count
@@ -4033,6 +3886,7 @@
           saveState();
           refreshAll();
           showToast(`Saved commit for ${selectedDate}`);
+          openPreBackupPrompt();
         });
 
         // Delete Entry
@@ -4235,6 +4089,20 @@
         document.getElementById('confirm-ok').addEventListener('click', () => {
           if (confirmCallback) confirmCallback();
           closeConfirm();
+        });
+
+        // Pre-Backup Restore Prompt Modal
+        document.getElementById('btn-pre-backup-cancel').addEventListener('click', () => {
+          closePreBackupPrompt();
+          showToast('Auto-backup skipped for this entry.', 'info');
+        });
+        document.getElementById('btn-pre-backup-restore').addEventListener('click', () => {
+          closePreBackupPrompt();
+          restoreFromGitHub();
+        });
+        document.getElementById('btn-pre-backup-proceed').addEventListener('click', () => {
+          closePreBackupPrompt();
+          backupToGitHub(false, false);
         });
       }
 
